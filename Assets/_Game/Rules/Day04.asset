@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a20e29dbb9eac934b88b8d76f2631d2f, type: 3}
+  m_Name: Day04
+  m_EditorClassIdentifier: Assembly-CSharp::ForestSurvival.DayRule
+  dayNumber: 4
+  title: "Bereketli G\xFCn"
+  type: 3
+  description: "Orman c\xF6mert: toplama %50 daha verimli."
+  questText: Depoya toplam 100 kaynak koy.
+  questType: 3
+  questStructure: 0
+  questTarget: 100
+  deadline: 1
+  nightAcidRain: 0
+  acidDamagePerSecond: 5
+  thirstMultiplier: 1
+  waterSourcesDry: 0
+  noiseThreshold: 0
+  gatherMultiplier: 1.5
+  darknessHurts: 0
+  darknessDamagePerSecond: 5
+  darknessGrace: 3
