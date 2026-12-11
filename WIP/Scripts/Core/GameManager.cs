@@ -1,0 +1,400 @@
+using System.Collections.Generic;
+using Unity.Collections;
+using Unity.Netcode;
+using UnityEngine;
+
+namespace ForestSurvival
+{
+    [System.Serializable]
+    public class BuildRecipe
+    {
+        public StructureType type;
+        public NetworkObject prefab;
+        public int wood;
+        public int stone;
+    }
+
+    /// <summary>
+    /// Gün döngüsünü, kuralları, görevleri, başarı/başarısızlığı ve istatistikleri yönetir.
+    /// Bütün kararlar sunucuda verilir; istemciler NetworkVariable'ları okur.
+    /// </summary>
+    public class GameManager : NetworkBehaviour
+    {
+        public static GameManager Instance { get; private set; }
+
+        [Header("Günler")]
+        public DayRule[] rules;
+        public float dayDuration = 240f;
+        public float nightDuration = 120f;
+        public float resultDuration = 6f;
+
+        [Header("Oyuncular")]
+        public Transform[] spawnPoints;
+
+        [Header("İnşa")]
+        public BuildRecipe[] recipes;
+        public float maxBuildDistance = 7f;
+
+        [Header("Yaratık")]
+        public NetworkObject creaturePrefab;
+
+        public NetworkVariable<int> DayIndex = new(0);
+        public NetworkVariable<DayPhase> Phase = new(DayPhase.Lobby);
+        public NetworkVariable<float> PhaseTimeLeft = new(0f);
+        public NetworkVariable<int> QuestProgress = new(0);
+        public NetworkVariable<int> QuestGoal = new(0);
+        public NetworkVariable<bool> LastResultSuccess = new(false);
+        public NetworkVariable<FixedString128Bytes> LastResultReason = new();
+
+        public NetworkVariable<int> StatDeaths = new(0);
+        public NetworkVariable<int> StatDowns = new(0);
+        public NetworkVariable<int> StatRevives = new(0);
+        public NetworkVariable<int> StatRetries = new(0);
+        public NetworkVariable<int> StatGathered = new(0);
+        public NetworkVariable<int> StatBuilt = new(0);
+        public NetworkVariable<float> StatTotalTime = new(0f);
+
+        public DayRule CurrentRule =>
+            rules != null && DayIndex.Value >= 0 && DayIndex.Value < rules.Length ? rules[DayIndex.Value] : null;
+
+        public bool IsPlaying => Phase.Value == DayPhase.Day || Phase.Value == DayPhase.Night;
+        public bool IsNight => Phase.Value == DayPhase.Night;
+
+        // Sunucu tarafı gün içi sayaçlar
+        readonly Dictionary<ulong, int> drinksToday = new();
+        readonly HashSet<ulong> structuresAtDayStart = new();
+        readonly Dictionary<ulong, float> noisyTime = new();
+        int foodToday;
+        int totalToday;
+
+        void Awake() => Instance = this;
+
+        public override void OnNetworkDespawn()
+        {
+            if (Instance == this) Instance = null;
+        }
+
+        // ---------- Akış ----------
+
+        /// <summary>Sunucu: lobiden ilk güne geçer.</summary>
+        public void StartGame()
+        {
+            if (!IsServer || Phase.Value != DayPhase.Lobby) return;
+            StatDeaths.Value = StatDowns.Value = StatRevives.Value = StatRetries.Value = 0;
+            StatGathered.Value = StatBuilt.Value = 0;
+            StatTotalTime.Value = 0;
+            DayIndex.Value = 0;
+            TeamInventory.Instance.ResetToStart();
+            BeginDay(false);
+        }
+
+        void BeginDay(bool retry)
+        {
+            if (retry)
+            {
+                StatRetries.Value++;
+                RestoreWorld();
+            }
+            else
+            {
+                SnapshotWorld();
+            }
+
+            drinksToday.Clear();
+            noisyTime.Clear();
+            foodToday = 0;
+            totalToday = 0;
+            DespawnCreatures();
+
+            var spawns = spawnPoints;
+            int i = 0;
+            foreach (var p in PlayerStats.All)
+            {
+                var pos = spawns != null && spawns.Length > 0
+                    ? spawns[i % spawns.Length].position
+                    : new Vector3(i * 2f, 1f, 0f);
+                p.ServerResetForNewDay(pos);
+                i++;
+            }
+
+            Phase.Value = DayPhase.Day;
+            PhaseTimeLeft.Value = dayDuration;
+            UpdateQuest();
+
+            var r = CurrentRule;
+            if (r != null)
+                AnnounceRpc(retry ? $"Gün {r.dayNumber} yeniden başlıyor: {r.title}" : $"Gün {r.dayNumber}: {r.title}");
+        }
+
+        void Update()
+        {
+            if (!IsServer) return;
+
+            if (GameInput.DebugSkipDown() && IsPlaying) PhaseTimeLeft.Value = 0.01f;
+
+            switch (Phase.Value)
+            {
+                case DayPhase.Day:
+                case DayPhase.Night:
+                    TickPlaying(Time.deltaTime);
+                    break;
+                case DayPhase.Result:
+                    PhaseTimeLeft.Value -= Time.deltaTime;
+                    if (PhaseTimeLeft.Value <= 0f) AfterResult();
+                    break;
+            }
+        }
+
+        void TickPlaying(float dt)
+        {
+            StatTotalTime.Value += dt;
+            PhaseTimeLeft.Value -= dt;
+            UpdateQuest();
+            TickNoise(dt);
+
+            foreach (var p in PlayerStats.All)
+            {
+                if (p.State.Value == PlayerState.Dead)
+                {
+                    Fail($"{p.DisplayName} öldü.");
+                    return;
+                }
+            }
+
+            if (PhaseTimeLeft.Value > 0f) return;
+
+            var r = CurrentRule;
+            bool done = IsQuestComplete();
+
+            if (Phase.Value == DayPhase.Day)
+            {
+                if (r != null && r.deadline == QuestDeadline.NightStart && !done)
+                {
+                    Fail("Görev gece başlamadan tamamlanmadı.");
+                    return;
+                }
+                Phase.Value = DayPhase.Night;
+                PhaseTimeLeft.Value = nightDuration;
+                AnnounceRpc("Gece başladı.");
+            }
+            else
+            {
+                if (!done) Fail("Görev gün bitmeden tamamlanmadı.");
+                else Succeed();
+            }
+        }
+
+        void Succeed()
+        {
+            LastResultSuccess.Value = true;
+            LastResultReason.Value = "Gün başarıyla tamamlandı!";
+            Phase.Value = DayPhase.Result;
+            PhaseTimeLeft.Value = resultDuration;
+            DespawnCreatures();
+        }
+
+        void Fail(string reason)
+        {
+            LastResultSuccess.Value = false;
+            LastResultReason.Value = reason;
+            Phase.Value = DayPhase.Result;
+            PhaseTimeLeft.Value = resultDuration;
+            DespawnCreatures();
+        }
+
+        void AfterResult()
+        {
+            if (!LastResultSuccess.Value)
+            {
+                BeginDay(true);
+                return;
+            }
+
+            if (DayIndex.Value + 1 >= rules.Length)
+            {
+                Phase.Value = DayPhase.Victory;
+                PhaseTimeLeft.Value = 0;
+                AnnounceRpc("Helikopter geldi! Hepiniz kurtuldunuz.");
+                return;
+            }
+
+            DayIndex.Value++;
+            BeginDay(false);
+        }
+
+        // ---------- Görev ----------
+
+        void UpdateQuest()
+        {
+            var r = CurrentRule;
+            if (r == null) { QuestProgress.Value = 0; QuestGoal.Value = 0; return; }
+
+            switch (r.questType)
+            {
+                case QuestType.BuildStructures:
+                    QuestGoal.Value = r.questTarget;
+                    QuestProgress.Value = Structure.Count(r.questStructure);
+                    break;
+                case QuestType.DrinkWaterPerPlayer:
+                    QuestGoal.Value = PlayerStats.All.Count;
+                    int ok = 0;
+                    foreach (var p in PlayerStats.All)
+                        if (drinksToday.TryGetValue(p.OwnerClientId, out var d) && d >= r.questTarget) ok++;
+                    QuestProgress.Value = ok;
+                    break;
+                case QuestType.GatherFood:
+                    QuestGoal.Value = r.questTarget;
+                    QuestProgress.Value = foodToday;
+                    break;
+                case QuestType.GatherTotal:
+                    QuestGoal.Value = r.questTarget;
+                    QuestProgress.Value = totalToday;
+                    break;
+            }
+        }
+
+        public bool IsQuestComplete() => QuestGoal.Value > 0 && QuestProgress.Value >= QuestGoal.Value;
+
+        // ---------- Sunucuya gelen olaylar ----------
+
+        public void ReportGathered(ResourceType t, int amount)
+        {
+            if (!IsServer) return;
+            StatGathered.Value += amount;
+            totalToday += amount;
+            if (t == ResourceType.Food) foodToday += amount;
+        }
+
+        public void ReportDrink(ulong clientId)
+        {
+            if (!IsServer) return;
+            drinksToday.TryGetValue(clientId, out var d);
+            drinksToday[clientId] = d + 1;
+        }
+
+        public int DrinksToday(ulong clientId) =>
+            drinksToday.TryGetValue(clientId, out var d) ? d : 0;
+
+        public void ReportDowned() { if (IsServer) StatDowns.Value++; }
+        public void ReportRevived() { if (IsServer) StatRevives.Value++; }
+        public void ReportDied() { if (IsServer) StatDeaths.Value++; }
+
+        // ---------- İnşa ----------
+
+        public BuildRecipe Recipe(StructureType t)
+        {
+            if (recipes == null) return null;
+            foreach (var r in recipes) if (r.type == t) return r;
+            return null;
+        }
+
+        public static int Discounted(int cost, bool engineer) =>
+            engineer ? Mathf.CeilToInt(cost * 0.75f) : cost;
+
+        /// <summary>Sunucu: inşa isteğini doğrular ve yapıyı oluşturur. Hata mesajı ya da null döner.</summary>
+        public string TryBuild(PlayerStats builder, StructureType t, Vector3 pos, float yaw)
+        {
+            if (!IsServer) return "Sunucu değil.";
+            if (!IsPlaying) return "Şu an inşa edilemez.";
+            if (builder == null || builder.State.Value != PlayerState.Alive) return "Yerdeyken inşa edemezsin.";
+
+            var recipe = Recipe(t);
+            if (recipe == null || recipe.prefab == null) return "Bu yapı tanımlı değil.";
+
+            var flat = builder.transform.position; flat.y = pos.y;
+            if (Vector3.Distance(flat, pos) > maxBuildDistance) return "Çok uzak.";
+
+            bool eng = builder.Role.Value == PlayerRole.Muhendis;
+            int wood = Discounted(recipe.wood, eng);
+            int stone = Discounted(recipe.stone, eng);
+            if (!TeamInventory.Instance.TrySpend(wood, stone))
+                return $"Yetersiz kaynak: {wood} odun, {stone} taş gerekiyor.";
+
+            var no = Instantiate(recipe.prefab, pos, Quaternion.Euler(0, yaw, 0));
+            no.Spawn(true);
+            StatBuilt.Value++;
+            return null;
+        }
+
+        // ---------- Gürültü ve yaratık ----------
+
+        void TickNoise(float dt)
+        {
+            var r = CurrentRule;
+            if (r == null || r.noiseThreshold <= 0f || creaturePrefab == null) return;
+
+            foreach (var p in PlayerStats.All)
+            {
+                if (p.State.Value != PlayerState.Alive) continue;
+                var ctrl = p.GetComponent<PlayerController>();
+                float noise = ctrl != null ? ctrl.Noise.Value : 0f;
+
+                noisyTime.TryGetValue(p.OwnerClientId, out var t);
+                t = noise > r.noiseThreshold ? t + dt : Mathf.Max(0, t - dt);
+                noisyTime[p.OwnerClientId] = t;
+
+                if (t >= 0.75f && !NoiseCreature.IsHunting(p))
+                {
+                    noisyTime[p.OwnerClientId] = 0;
+                    var dir = Random.insideUnitCircle.normalized * 16f;
+                    var pos = p.transform.position + new Vector3(dir.x, 0, dir.y);
+                    var c = Instantiate(creaturePrefab, pos, Quaternion.identity);
+                    c.GetComponent<NoiseCreature>().target = p;
+                    c.Spawn(true);
+                    p.ToastFromServer("Bir şey seni duydu! Sessiz ol ve uzaklaş.");
+                }
+            }
+        }
+
+        void DespawnCreatures()
+        {
+            for (int i = NoiseCreature.All.Count - 1; i >= 0; i--)
+            {
+                var c = NoiseCreature.All[i];
+                if (c != null && c.IsSpawned) c.NetworkObject.Despawn(true);
+            }
+        }
+
+        // ---------- Dünya anlık görüntüsü ----------
+
+        void SnapshotWorld()
+        {
+            TeamInventory.Instance.TakeSnapshot();
+            foreach (var n in ResourceNode.All) n.Refill();
+            foreach (var n in ResourceNode.All) n.TakeSnapshot();
+            structuresAtDayStart.Clear();
+            foreach (var s in Structure.All) structuresAtDayStart.Add(s.NetworkObjectId);
+        }
+
+        void RestoreWorld()
+        {
+            TeamInventory.Instance.RestoreSnapshot();
+            foreach (var n in ResourceNode.All) n.RestoreSnapshot();
+            for (int i = Structure.All.Count - 1; i >= 0; i--)
+            {
+                var s = Structure.All[i];
+                if (!structuresAtDayStart.Contains(s.NetworkObjectId))
+                    s.NetworkObject.Despawn(true);
+            }
+        }
+
+        // ---------- Duyurular ----------
+
+        public void AnnounceDowned(string playerName)
+        {
+            if (IsServer) AnnounceRpc($"{playerName} yere düştü! 60 saniye içinde kaldırın (E basılı tut).");
+        }
+
+        public Vector3 SpawnPointFor(int index)
+        {
+            if (spawnPoints == null || spawnPoints.Length == 0) return new Vector3(index * 2f, 1f, 0f);
+            return spawnPoints[index % spawnPoints.Length].position;
+        }
+
+        [Rpc(SendTo.Everyone)]
+        void AnnounceRpc(string message)
+        {
+            GameHUD.Toast(message);
+        }
+    }
+}

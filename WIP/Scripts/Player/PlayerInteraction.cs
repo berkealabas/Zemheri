@@ -1,0 +1,307 @@
+using Unity.Netcode;
+using UnityEngine;
+
+namespace ForestSurvival
+{
+    /// <summary>
+    /// Toplama, su alma, içme, yeme, inşa ve diriltme. Girdiyi sahibi okur,
+    /// her işlem sunucuya istek (Rpc) olarak gider ve sunucu doğrular.
+    /// </summary>
+    public class PlayerInteraction : NetworkBehaviour
+    {
+        public float reach = 3.5f;
+        public float gatherCooldown = 0.45f;
+        public float reviveSeconds = 5f;
+        public float doctorReviveSeconds = 2f;
+        public float drinkAmount = 40f;
+        public float eatHeal = 20f;
+
+        /// <summary>HUD'da gösterilen etkileşim ipucu.</summary>
+        public string Prompt { get; private set; } = "";
+        public float ReviveProgress { get; private set; }
+        public StructureType? BuildMode { get; private set; }
+
+        PlayerController controller;
+        PlayerStats stats;
+        float nextGather;
+        float buildYaw;
+        GameObject ghost;
+        bool ghostValid;
+        Vector3 ghostPos;
+
+        void Awake()
+        {
+            controller = GetComponent<PlayerController>();
+            stats = GetComponent<PlayerStats>();
+        }
+
+        public override void OnNetworkDespawn()
+        {
+            if (ghost != null) Destroy(ghost);
+        }
+
+        void Update()
+        {
+            if (!IsOwner) return;
+            Prompt = "";
+
+            var gm = GameManager.Instance;
+            bool playing = gm != null && gm.IsPlaying;
+            if (!playing || stats == null || !stats.IsAlive || controller.Cam == null)
+            {
+                ReviveProgress = 0f;
+                SetBuildMode(null);
+                return;
+            }
+
+            // İmleç serbestse tıklama sadece imleci kilitler
+            if (!controller.CursorLocked)
+            {
+                if (GameInput.PrimaryDown()) PlayerController.LockCursor(true);
+                return;
+            }
+
+            HandleBuildInput();
+            if (BuildMode.HasValue)
+            {
+                UpdateGhost();
+                return;
+            }
+
+            if (GameInput.DrinkDown()) DrinkRpc();
+            if (GameInput.EatDown()) EatRpc();
+
+            var cam = controller.Cam.transform;
+            if (!Physics.Raycast(cam.position, cam.forward, out var hit, reach, ~0, QueryTriggerInteraction.Collide))
+            {
+                ReviveProgress = 0f;
+                return;
+            }
+
+            // Yerdeki oyuncu: basılı tutarak kaldır
+            var other = hit.collider.GetComponentInParent<PlayerStats>();
+            if (other != null && other != stats && other.State.Value == PlayerState.Downed)
+            {
+                float need = stats.Role.Value == PlayerRole.Doktor ? doctorReviveSeconds : reviveSeconds;
+                Prompt = $"{other.DisplayName} yerde — kaldırmak için E basılı tut";
+                if (GameInput.InteractHeld())
+                {
+                    ReviveProgress += Time.deltaTime / need;
+                    if (ReviveProgress >= 1f)
+                    {
+                        ReviveProgress = 0f;
+                        ReviveRpc(other.NetworkObject);
+                    }
+                }
+                else ReviveProgress = 0f;
+                return;
+            }
+            ReviveProgress = 0f;
+
+            var node = hit.collider.GetComponentInParent<ResourceNode>();
+            if (node != null && !node.IsDepleted)
+            {
+                Prompt = $"E: {Names.Of(node.yields)} topla ({node.Remaining.Value})";
+                if (GameInput.InteractHeld() && Time.time >= nextGather)
+                {
+                    nextGather = Time.time + gatherCooldown;
+                    controller.MakeNoise(node.gatherNoise, 0.6f);
+                    GatherRpc(node.NetworkObject);
+                }
+                return;
+            }
+
+            var purifier = hit.collider.GetComponentInParent<WaterPurifier>();
+            if (purifier != null)
+            {
+                Prompt = $"E: Arıtılmış suyu al ({purifier.Stored.Value})";
+                if (GameInput.InteractDown()) CollectPurifierRpc(purifier.NetworkObject);
+                return;
+            }
+
+            if (hit.collider.GetComponentInParent<WaterSource>() != null)
+            {
+                Prompt = "E: Su doldur";
+                if (GameInput.InteractDown()) CollectWaterRpc();
+            }
+        }
+
+        // ---------- İnşa ----------
+
+        void HandleBuildInput()
+        {
+            int slot = GameInput.BuildSlotDown();
+            if (slot == 1) ToggleBuild(StructureType.Roof);
+            else if (slot == 2) ToggleBuild(StructureType.Torch);
+            else if (slot == 3) ToggleBuild(StructureType.WaterPurifier);
+            if (GameInput.BuildCancelDown()) SetBuildMode(null);
+            if (BuildMode.HasValue && GameInput.RotateDown()) buildYaw = (buildYaw + 45f) % 360f;
+        }
+
+        void ToggleBuild(StructureType t) => SetBuildMode(BuildMode == t ? null : t);
+
+        void SetBuildMode(StructureType? t)
+        {
+            if (BuildMode == t) return;
+            BuildMode = t;
+            if (ghost != null) Destroy(ghost);
+            ghost = null;
+            if (t.HasValue) ghost = CreateGhost(t.Value);
+        }
+
+        GameObject CreateGhost(StructureType t)
+        {
+            var recipe = GameManager.Instance != null ? GameManager.Instance.Recipe(t) : null;
+            if (recipe == null || recipe.prefab == null) return null;
+            var g = Instantiate(recipe.prefab.gameObject);
+            g.name = "BuildGhost";
+            // Sadece görsel kalsın
+            foreach (var b in g.GetComponentsInChildren<NetworkBehaviour>(true)) Destroy(b);
+            foreach (var c in g.GetComponentsInChildren<Collider>(true)) Destroy(c);
+            foreach (var l in g.GetComponentsInChildren<Light>(true)) Destroy(l);
+            foreach (var ls in g.GetComponentsInChildren<LightSource>(true)) Destroy(ls);
+            Destroy(g.GetComponent<NetworkObject>());
+            return g;
+        }
+
+        void UpdateGhost()
+        {
+            var gm = GameManager.Instance;
+            var t = BuildMode.Value;
+            var recipe = gm.Recipe(t);
+            bool eng = stats.Role.Value == PlayerRole.Muhendis;
+            int wood = GameManager.Discounted(recipe?.wood ?? 0, eng);
+            int stone = GameManager.Discounted(recipe?.stone ?? 0, eng);
+
+            var cam = controller.Cam.transform;
+            ghostValid = Physics.Raycast(cam.position, cam.forward, out var hit, gm.maxBuildDistance, ~0, QueryTriggerInteraction.Ignore)
+                         && hit.normal.y > 0.6f;
+            if (ghost != null)
+            {
+                ghost.SetActive(ghostValid);
+                if (ghostValid)
+                {
+                    ghostPos = hit.point;
+                    ghost.transform.SetPositionAndRotation(ghostPos, Quaternion.Euler(0, buildYaw, 0));
+                }
+            }
+
+            bool afford = TeamInventory.Instance != null && TeamInventory.Instance.Has(wood, stone);
+            Prompt = $"{Names.Of(t)} — {wood} odun{(stone > 0 ? $", {stone} taş" : "")}" +
+                     (afford ? " | Sol tık: kur, R: döndür, Q: iptal" : " | Yetersiz kaynak, Q: iptal");
+
+            if (ghostValid && afford && GameInput.PrimaryDown())
+                BuildRpc(t, ghostPos, buildYaw);
+        }
+
+        // ---------- Sunucu istekleri ----------
+
+        [Rpc(SendTo.Server)]
+        void GatherRpc(NetworkObjectReference nodeRef)
+        {
+            var gm = GameManager.Instance;
+            if (gm == null || !gm.IsPlaying || !stats.IsAlive) return;
+            if (!nodeRef.TryGet(out var no)) return;
+            var node = no.GetComponent<ResourceNode>();
+            if (node == null || Vector3.Distance(node.transform.position, transform.position) > reach + 3f) return;
+
+            var rule = gm.CurrentRule;
+            float mult = rule != null ? rule.gatherMultiplier : 1f;
+            // Kesirli çarpan: 1.5 => her toplamada 1, yarı ihtimalle 2
+            int whole = Mathf.FloorToInt(mult);
+            int amount = Mathf.Max(1, whole + (Random.value < mult - whole ? 1 : 0));
+
+            int taken = node.Take(amount);
+            if (taken <= 0) return;
+            TeamInventory.Instance.Add(node.yields, taken);
+            gm.ReportGathered(node.yields, taken);
+        }
+
+        [Rpc(SendTo.Server)]
+        void CollectWaterRpc()
+        {
+            var gm = GameManager.Instance;
+            if (gm == null || !gm.IsPlaying || !stats.IsAlive) return;
+            if (!WaterSource.AnyNear(transform.position, reach)) return;
+            var rule = gm.CurrentRule;
+            if (rule != null && rule.waterSourcesDry)
+            {
+                ToastOwnerRpc("Gölet kurumuş. Su Arıtıcı kur (3).");
+                return;
+            }
+            TeamInventory.Instance.Add(ResourceType.Water, 1);
+            gm.ReportGathered(ResourceType.Water, 1);
+        }
+
+        [Rpc(SendTo.Server)]
+        void CollectPurifierRpc(NetworkObjectReference purifierRef)
+        {
+            var gm = GameManager.Instance;
+            if (gm == null || !gm.IsPlaying || !stats.IsAlive) return;
+            if (!purifierRef.TryGet(out var no)) return;
+            var p = no.GetComponent<WaterPurifier>();
+            if (p == null || Vector3.Distance(p.transform.position, transform.position) > reach + 3f) return;
+            int n = p.Collect();
+            if (n <= 0) { ToastOwnerRpc("Arıtıcı henüz su biriktirmedi."); return; }
+            TeamInventory.Instance.Add(ResourceType.Water, n);
+            gm.ReportGathered(ResourceType.Water, n);
+        }
+
+        [Rpc(SendTo.Server)]
+        void DrinkRpc()
+        {
+            var gm = GameManager.Instance;
+            if (gm == null || !gm.IsPlaying || !stats.IsAlive) return;
+            if (!TeamInventory.Instance.TryTake(ResourceType.Water, 1))
+            {
+                ToastOwnerRpc("Depoda su yok.");
+                return;
+            }
+            stats.Drink(drinkAmount);
+            gm.ReportDrink(OwnerClientId);
+            ToastOwnerRpc($"Su içtin. Bugün: {gm.DrinksToday(OwnerClientId)}");
+        }
+
+        [Rpc(SendTo.Server)]
+        void EatRpc()
+        {
+            var gm = GameManager.Instance;
+            if (gm == null || !gm.IsPlaying || !stats.IsAlive) return;
+            if (!TeamInventory.Instance.TryTake(ResourceType.Food, 1))
+            {
+                ToastOwnerRpc("Depoda yiyecek yok.");
+                return;
+            }
+            stats.Heal(eatHeal);
+        }
+
+        [Rpc(SendTo.Server)]
+        void BuildRpc(StructureType type, Vector3 position, float yaw)
+        {
+            var gm = GameManager.Instance;
+            if (gm == null) return;
+            var error = gm.TryBuild(stats, type, position, yaw);
+            if (error != null) ToastOwnerRpc(error);
+        }
+
+        [Rpc(SendTo.Server)]
+        void ReviveRpc(NetworkObjectReference targetRef)
+        {
+            if (!stats.IsAlive || !targetRef.TryGet(out var no)) return;
+            var target = no.GetComponent<PlayerStats>();
+            if (target == null || Vector3.Distance(target.transform.position, transform.position) > reach + 2f) return;
+            if (target.Revive())
+                target.ToastFromServer($"{stats.DisplayName} seni ayağa kaldırdı.");
+        }
+
+        // ---------- Sahibe mesaj ----------
+
+        public void ToastOwner(string message)
+        {
+            if (IsServer) ToastOwnerRpc(message);
+        }
+
+        [Rpc(SendTo.Owner)]
+        void ToastOwnerRpc(string message) => GameHUD.Toast(message);
+    }
+}

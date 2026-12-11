@@ -1,0 +1,140 @@
+using Unity.Netcode;
+using UnityEngine;
+
+namespace ForestSurvival
+{
+    /// <summary>Birinci şahıs hareket. Sadece sahibi (owner) yürütür; konum NetworkTransform ile paylaşılır.</summary>
+    [RequireComponent(typeof(CharacterController))]
+    public class PlayerController : NetworkBehaviour
+    {
+        public float walkSpeed = 4f;
+        public float sprintSpeed = 7f;
+        public float lookSensitivity = 2f;
+        public float gravity = -20f;
+        public float maxStamina = 100f;
+        public float sprintCostPerSecond = 20f;
+        public float staminaRegenPerSecond = 12f;
+
+        [SerializeField] Camera playerCamera;
+        [SerializeField] Renderer[] hideForOwner;
+
+        /// <summary>Sahibin yazdığı gürültü seviyesi (0-1). Sunucu "Sessiz Orman" kuralı için okur.</summary>
+        public NetworkVariable<float> Noise = new(0f,
+            NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+
+        public float Stamina { get; private set; }
+        public Camera Cam => playerCamera;
+        public bool CursorLocked => Cursor.lockState == CursorLockMode.Locked;
+
+        CharacterController cc;
+        PlayerStats stats;
+        float pitch;
+        float verticalVelocity;
+        float noiseSpikeUntil;
+        float noiseSpikeLevel;
+
+        void Awake()
+        {
+            cc = GetComponent<CharacterController>();
+            stats = GetComponent<PlayerStats>();
+            Stamina = maxStamina;
+        }
+
+        public override void OnNetworkSpawn()
+        {
+            bool mine = IsOwner;
+            if (playerCamera != null)
+            {
+                playerCamera.enabled = mine;
+                var listener = playerCamera.GetComponent<AudioListener>();
+                if (listener != null) listener.enabled = mine;
+            }
+            if (mine)
+            {
+                foreach (var r in hideForOwner) if (r != null) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
+                // Sahnedeki menü kamerasını kapat
+                var menuCam = GameObject.Find("MenuCamera");
+                if (menuCam != null) menuCam.SetActive(false);
+                LockCursor(true);
+            }
+            cc.enabled = mine;
+        }
+
+        public override void OnNetworkDespawn()
+        {
+            if (IsOwner) LockCursor(false);
+        }
+
+        public static void LockCursor(bool locked)
+        {
+            Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
+            Cursor.visible = !locked;
+        }
+
+        void Update()
+        {
+            if (!IsOwner) return;
+
+            if (GameInput.CancelDown()) LockCursor(false);
+
+            bool alive = stats == null || stats.IsAlive;
+            var gm = GameManager.Instance;
+            bool canAct = alive && (gm == null || gm.Phase.Value != DayPhase.Result);
+
+            // Bakış
+            if (CursorLocked)
+            {
+                var look = GameInput.Look() * lookSensitivity;
+                transform.Rotate(0f, look.x, 0f);
+                pitch = Mathf.Clamp(pitch - look.y, -85f, 85f);
+            }
+            if (playerCamera != null)
+            {
+                playerCamera.transform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+                var lp = playerCamera.transform.localPosition;
+                lp.y = Mathf.Lerp(lp.y, alive ? 1.6f : 0.4f, Time.deltaTime * 6f);
+                playerCamera.transform.localPosition = lp;
+            }
+
+            // Hareket
+            Vector2 input = canAct ? GameInput.Move() : Vector2.zero;
+            bool wantsSprint = canAct && GameInput.Sprint() && input.y > 0.1f && Stamina > 1f;
+            float speed = wantsSprint ? sprintSpeed : walkSpeed;
+
+            Vector3 move = (transform.right * input.x + transform.forward * input.y);
+            if (move.sqrMagnitude > 1f) move.Normalize();
+            move *= speed;
+
+            if (cc.isGrounded && verticalVelocity < 0f) verticalVelocity = -2f;
+            verticalVelocity += gravity * Time.deltaTime;
+            move.y = verticalVelocity;
+            if (cc.enabled) cc.Move(move * Time.deltaTime);
+
+            // Dayanıklılık
+            bool moving = input.sqrMagnitude > 0.01f;
+            if (wantsSprint && moving) Stamina = Mathf.Max(0f, Stamina - sprintCostPerSecond * Time.deltaTime);
+            else Stamina = Mathf.Min(maxStamina, Stamina + staminaRegenPerSecond * Time.deltaTime);
+
+            // Gürültü: koşmak 1.0, yürümek 0.3, durmak 0
+            float noise = !moving ? 0f : (wantsSprint ? 1f : 0.3f);
+            if (Time.time < noiseSpikeUntil) noise = Mathf.Max(noise, noiseSpikeLevel);
+            if (Mathf.Abs(Noise.Value - noise) > 0.05f) Noise.Value = noise;
+        }
+
+        /// <summary>Kısa süreli gürültü (ağaç kesmek gibi).</summary>
+        public void MakeNoise(float level, float duration)
+        {
+            noiseSpikeLevel = level;
+            noiseSpikeUntil = Time.time + duration;
+        }
+
+        public void Teleport(Vector3 position)
+        {
+            bool was = cc.enabled;
+            cc.enabled = false;
+            transform.position = position;
+            verticalVelocity = 0f;
+            cc.enabled = was;
+        }
+    }
+}

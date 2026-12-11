@@ -1,0 +1,66 @@
+using UnityEngine;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+#endif
+
+namespace ForestSurvival
+{
+    /// <summary>Yeni ve eski Input sistemleriyle çalışan küçük bir giriş katmanı.</summary>
+    public static class GameInput
+    {
+#if ENABLE_INPUT_SYSTEM
+        static Keyboard K => Keyboard.current;
+        static Mouse M => Mouse.current;
+
+        public static Vector2 Move()
+        {
+            if (K == null) return Vector2.zero;
+            float x = (K.dKey.isPressed ? 1 : 0) - (K.aKey.isPressed ? 1 : 0);
+            float y = (K.wKey.isPressed ? 1 : 0) - (K.sKey.isPressed ? 1 : 0);
+            return new Vector2(x, y);
+        }
+
+        public static Vector2 Look() => M == null ? Vector2.zero : M.delta.ReadValue() * 0.1f;
+        public static bool Sprint() => K != null && K.leftShiftKey.isPressed;
+        public static bool InteractHeld() => K != null && K.eKey.isPressed;
+        public static bool InteractDown() => K != null && K.eKey.wasPressedThisFrame;
+        public static bool DrinkDown() => K != null && K.fKey.wasPressedThisFrame;
+        public static bool EatDown() => K != null && K.gKey.wasPressedThisFrame;
+        public static bool PrimaryDown() => M != null && M.leftButton.wasPressedThisFrame;
+        public static bool CancelDown() => K != null && (K.escapeKey.wasPressedThisFrame);
+        public static bool BuildCancelDown() => K != null && (K.qKey.wasPressedThisFrame || K.digit0Key.wasPressedThisFrame);
+        public static bool RotateDown() => K != null && K.rKey.wasPressedThisFrame;
+        public static bool DebugSkipDown() => K != null && K.f8Key.wasPressedThisFrame;
+
+        public static int BuildSlotDown()
+        {
+            if (K == null) return 0;
+            if (K.digit1Key.wasPressedThisFrame) return 1;
+            if (K.digit2Key.wasPressedThisFrame) return 2;
+            if (K.digit3Key.wasPressedThisFrame) return 3;
+            return 0;
+        }
+#else
+        public static Vector2 Move() => new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
+        public static Vector2 Look() => new Vector2(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y")) * 2f;
+        public static bool Sprint() => Input.GetKey(KeyCode.LeftShift);
+        public static bool InteractHeld() => Input.GetKey(KeyCode.E);
+        public static bool InteractDown() => Input.GetKeyDown(KeyCode.E);
+        public static bool DrinkDown() => Input.GetKeyDown(KeyCode.F);
+        public static bool EatDown() => Input.GetKeyDown(KeyCode.G);
+        public static bool PrimaryDown() => Input.GetMouseButtonDown(0);
+        public static bool CancelDown() => Input.GetKeyDown(KeyCode.Escape);
+        public static bool BuildCancelDown() => Input.GetKeyDown(KeyCode.Q) || Input.GetKeyDown(KeyCode.Alpha0);
+        public static bool RotateDown() => Input.GetKeyDown(KeyCode.R);
+        public static bool DebugSkipDown() => Input.GetKeyDown(KeyCode.F8);
+
+        public static int BuildSlotDown()
+        {
+            if (Input.GetKeyDown(KeyCode.Alpha1)) return 1;
+            if (Input.GetKeyDown(KeyCode.Alpha2)) return 2;
+            if (Input.GetKeyDown(KeyCode.Alpha3)) return 3;
+            return 0;
+        }
+#endif
+    }
+}
