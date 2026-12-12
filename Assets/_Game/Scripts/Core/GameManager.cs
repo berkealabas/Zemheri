@@ -54,6 +54,12 @@ namespace ForestSurvival
         public NetworkVariable<int> StatBuilt = new(0);
         public NetworkVariable<float> StatTotalTime = new(0f);
 
+        [Header("Kampta toplanma")]
+        public float campRadius = 9f;
+        public float campReadySeconds = 5f;
+        /// <summary>0'dan büyükse herkes kampta: gece bu kadar saniye sonra başlar.</summary>
+        public NetworkVariable<float> CampCountdown = new(-1f);
+
         public DayRule CurrentRule =>
             rules != null && DayIndex.Value >= 0 && DayIndex.Value < rules.Length ? rules[DayIndex.Value] : null;
 
@@ -119,11 +125,10 @@ namespace ForestSurvival
 
             Phase.Value = DayPhase.Day;
             PhaseTimeLeft.Value = dayDuration;
+            CampCountdown.Value = -1f;
             UpdateQuest();
 
-            var r = CurrentRule;
-            if (r != null)
-                AnnounceRpc(retry ? $"Gün {r.dayNumber} yeniden başlıyor: {r.title}" : $"Gün {r.dayNumber}: {r.title}");
+            // Gün başlangıcı artık her istemcide büyük giriş kartıyla gösteriliyor (GameHUD).
         }
 
         void Update()
@@ -161,6 +166,8 @@ namespace ForestSurvival
                 }
             }
 
+            TickCampReady(dt);
+
             if (PhaseTimeLeft.Value > 0f) return;
 
             var r = CurrentRule;
@@ -181,6 +188,30 @@ namespace ForestSurvival
             {
                 if (!done) Fail("Görev gün bitmeden tamamlanmadı.");
                 else Succeed();
+            }
+        }
+
+        /// <summary>Gündüz görevi bittiyse ve herkes kamp ateşinin başındaysa geri sayımla geceye geç.</summary>
+        void TickCampReady(float dt)
+        {
+            bool ready = Phase.Value == DayPhase.Day && IsQuestComplete() && PlayerStats.All.Count > 0;
+            if (ready)
+            {
+                foreach (var p in PlayerStats.All)
+                {
+                    var flat = p.transform.position; flat.y = 0f;
+                    if (p.State.Value != PlayerState.Alive || flat.magnitude > campRadius) { ready = false; break; }
+                }
+            }
+
+            if (!ready) { if (CampCountdown.Value >= 0f) CampCountdown.Value = -1f; return; }
+
+            if (CampCountdown.Value < 0f) CampCountdown.Value = campReadySeconds;
+            CampCountdown.Value = Mathf.Max(0f, CampCountdown.Value - dt);
+            if (CampCountdown.Value <= 0f)
+            {
+                CampCountdown.Value = -1f;
+                PhaseTimeLeft.Value = 0.01f;
             }
         }
 

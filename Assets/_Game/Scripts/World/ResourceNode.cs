@@ -52,6 +52,51 @@ namespace ForestSurvival
             return taken;
         }
 
+        /// <summary>Sunucu çağırır: herkesin ekranında vuruş efekti, son vuruşta ağaç devrilir.</summary>
+        public void ServerPlayHit(ulong gathererId, int amount, Vector3 gathererPos)
+        {
+            if (IsServer) HitFxRpc(gathererId, amount, gathererPos, IsDepleted);
+        }
+
+        [Rpc(SendTo.Everyone)]
+        void HitFxRpc(ulong gathererId, int amount, Vector3 gathererPos, bool depleted)
+        {
+            var toGatherer = gathererPos - transform.position; toGatherer.y = 0f;
+            toGatherer = toGatherer.sqrMagnitude > 0.01f ? toGatherer.normalized : Vector3.forward;
+            bool tree = yields == ResourceType.Wood;
+            var hitPos = transform.position + toGatherer * (tree ? 0.45f : 0.7f) + Vector3.up * (tree ? 1.2f : 0.6f);
+
+            switch (yields)
+            {
+                case ResourceType.Wood:
+                    FxManager.Emit(FxManager.Burst.WoodChips, hitPos, 9, toGatherer * 0.6f);
+                    FxManager.Emit(FxManager.Burst.Leaves, transform.position + Vector3.up * 4.5f, 4);
+                    GameAudio.Play("chop", hitPos);
+                    break;
+                case ResourceType.Stone:
+                    FxManager.Emit(FxManager.Burst.StoneSparks, hitPos, 10, toGatherer * 0.6f);
+                    GameAudio.Play("stone", hitPos);
+                    break;
+                default:
+                    FxManager.Emit(FxManager.Burst.Leaves, hitPos, 8);
+                    GameAudio.Play("rustle", hitPos);
+                    break;
+            }
+
+            if (visual != null && !depleted) FxManager.Shake(visual.transform, tree ? 3.5f : 6f, tree ? 0.35f : 0.25f);
+
+            var nm = NetworkManager;
+            if (nm != null && nm.LocalClientId == gathererId)
+            {
+                FxManager.Float(hitPos + Vector3.up * 0.4f, $"+{amount} {Names.Of(yields)}", new Color(1f, 0.92f, 0.6f));
+                GameAudio.Play("pickup", null, 0.6f);
+                nm.LocalClient?.PlayerObject?.GetComponent<PlayerController>()?.AddShake(tree ? 0.12f : 0.08f);
+            }
+
+            if (depleted && tree && visual != null) FxManager.FellTree(visual.transform, gathererPos);
+            else if (depleted) FxManager.Emit(FxManager.Burst.Dust, transform.position + Vector3.up * 0.4f, 10);
+        }
+
         public void TakeSnapshot() => snapshot = Remaining.Value;
         public void RestoreSnapshot() { if (IsServer) Remaining.Value = snapshot; }
         public void Refill() { if (IsServer) Remaining.Value = maxAmount; }

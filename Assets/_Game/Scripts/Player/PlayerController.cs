@@ -23,6 +23,13 @@ namespace ForestSurvival
             NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
 
         public float Stamina { get; private set; }
+        /// <summary>0 = duruyor, 1 = koşuyor. Baltanın sallanması için.</summary>
+        public float MoveSpeedNormalized { get; private set; }
+
+        float shake;
+
+        /// <summary>Kamerayı kısa süre sarsar (vuruş, devrilen ağaç).</summary>
+        public void AddShake(float amount) => shake = Mathf.Min(0.6f, shake + amount);
         public Camera Cam => playerCamera;
         public bool CursorLocked => Cursor.lockState == CursorLockMode.Locked;
 
@@ -96,6 +103,15 @@ namespace ForestSurvival
                 playerCamera.transform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
                 var lp = playerCamera.transform.localPosition;
                 lp.y = Mathf.Lerp(lp.y, alive ? 1.6f : 0.4f, Time.deltaTime * 6f);
+                lp.x = 0f;
+                if (shake > 0.001f)
+                {
+                    float tt = Time.time * 35f;
+                    lp.x = (Mathf.PerlinNoise(tt, 0f) - 0.5f) * shake * 0.5f;
+                    lp.y += (Mathf.PerlinNoise(0f, tt) - 0.5f) * shake * 0.5f;
+                    playerCamera.transform.localRotation *= Quaternion.Euler((Mathf.PerlinNoise(tt, 7f) - 0.5f) * shake * 6f, 0f, (Mathf.PerlinNoise(3f, tt) - 0.5f) * shake * 4f);
+                    shake = Mathf.MoveTowards(shake, 0f, Time.deltaTime * 2.5f);
+                }
                 playerCamera.transform.localPosition = lp;
             }
 
@@ -115,6 +131,7 @@ namespace ForestSurvival
 
             // Dayanıklılık
             bool moving = input.sqrMagnitude > 0.01f;
+            MoveSpeedNormalized = Mathf.MoveTowards(MoveSpeedNormalized, !moving ? 0f : (wantsSprint ? 1f : 0.5f), Time.deltaTime * 4f);
             if (wantsSprint && moving) Stamina = Mathf.Max(0f, Stamina - sprintCostPerSecond * Time.deltaTime);
             else Stamina = Mathf.Min(maxStamina, Stamina + staminaRegenPerSecond * Time.deltaTime);
 

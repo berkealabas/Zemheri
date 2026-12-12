@@ -9,13 +9,19 @@ namespace ForestSurvival
         public float secondsPerWater = 15f;
         public int capacity = 6;
 
-        public NetworkVariable<int> Stored = new(1);
+        public NetworkVariable<int> Stored = new(0);
 
         float timer;
+        Structure structure;
+
+        void Awake() => structure = GetComponent<Structure>();
+
+        public bool Ready => structure == null || structure.IsComplete;
 
         void Update()
         {
             if (!IsServer || GameManager.Instance == null || !GameManager.Instance.IsPlaying) return;
+            if (structure != null && !structure.IsComplete) return;
             if (Stored.Value >= capacity) { timer = 0; return; }
             timer += Time.deltaTime;
             if (timer >= secondsPerWater)

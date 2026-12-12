@@ -21,10 +21,26 @@ namespace ForestSurvival
         NetworkBootstrap bootstrap;
         string joinAddress = "127.0.0.1";
         string status = "";
-        bool showHelp = true;
+        bool showHelp = false;
 
-        GUIStyle title, big, normal, small, box, center;
+        GUIStyle title, big, normal, small, box, center, display, label;
         Texture2D white;
+        Font fTitle, fBody, fBodyBold, fCond;
+
+        // Palet: koyu orman paneli, kehribar vurgu, krem metin
+        static readonly Color Panel = new(0.05f, 0.08f, 0.06f, 0.78f);
+        static readonly Color Accent = new(1f, 0.74f, 0.32f);
+        static readonly Color Cream = new(0.96f, 0.93f, 0.86f);
+        static readonly Color Muted = new(0.75f, 0.78f, 0.72f);
+        static readonly Color Good = new(0.55f, 0.88f, 0.42f);
+        static readonly Color Bad = new(0.95f, 0.4f, 0.32f);
+
+        // Gün giriş kartı
+        int introKey = -1;
+        float introStart = -100f;
+        bool introRetry;
+        DayPhase lastPhase = DayPhase.Lobby;
+        const float IntroDuration = 5f;
 
         void Awake()
         {
@@ -35,13 +51,28 @@ namespace ForestSurvival
         {
             if (title != null) return;
             white = Texture2D.whiteTexture;
-            title = new GUIStyle(GUI.skin.label) { fontSize = 46, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, wordWrap = true };
-            big = new GUIStyle(GUI.skin.label) { fontSize = 28, fontStyle = FontStyle.Bold, wordWrap = true };
-            normal = new GUIStyle(GUI.skin.label) { fontSize = 20, wordWrap = true };
-            small = new GUIStyle(GUI.skin.label) { fontSize = 16, wordWrap = true };
+            fTitle = Resources.Load<Font>("Fonts/BebasNeue-Regular");
+            fBody = Resources.Load<Font>("Fonts/Barlow-Regular");
+            fBodyBold = Resources.Load<Font>("Fonts/Barlow-SemiBold");
+            fCond = Resources.Load<Font>("Fonts/BarlowCondensed-Bold");
+
+            display = new GUIStyle(GUI.skin.label) { font = fTitle, fontSize = 64, alignment = TextAnchor.MiddleCenter, wordWrap = false };
+            display.normal.textColor = Cream;
+            title = new GUIStyle(GUI.skin.label) { font = fTitle, fontSize = 56, alignment = TextAnchor.MiddleCenter, wordWrap = true };
+            title.normal.textColor = Cream;
+            big = new GUIStyle(GUI.skin.label) { font = fTitle, fontSize = 34, wordWrap = true };
+            big.normal.textColor = Cream;
+            normal = new GUIStyle(GUI.skin.label) { font = fBody, fontSize = 21, wordWrap = true };
+            normal.normal.textColor = Cream;
+            small = new GUIStyle(GUI.skin.label) { font = fBody, fontSize = 17, wordWrap = true };
+            small.normal.textColor = Muted;
+            label = new GUIStyle(GUI.skin.label) { font = fCond, fontSize = 19, wordWrap = false };
+            label.normal.textColor = Accent;
             center = new GUIStyle(normal) { alignment = TextAnchor.MiddleCenter };
             box = new GUIStyle(GUI.skin.box) { fontSize = 20 };
-            GUI.skin.button.fontSize = 22;
+            GUI.skin.button.font = fCond;
+            GUI.skin.button.fontSize = 24;
+            GUI.skin.textField.font = fBody;
             GUI.skin.textField.fontSize = 22;
         }
 
@@ -66,7 +97,7 @@ namespace ForestSurvival
             {
                 case DayPhase.Lobby: DrawLobby(W, H, nm, gm); break;
                 case DayPhase.Victory: DrawVictory(W, H, gm); break;
-                default: DrawGame(W, H, nm, gm); break;
+                default: DrawGame(W, H, nm, gm); DrawDayIntro(W, H, gm); break;
             }
 
             DrawToasts(W);
@@ -77,8 +108,12 @@ namespace ForestSurvival
         void DrawMainMenu(float W, float H)
         {
             Fill(new Rect(0, 0, W, H), new Color(0.05f, 0.08f, 0.06f, 0.85f));
-            GUI.Label(new Rect(0, 180, W, 80), "30 GÜN: ORMAN", title);
-            GUI.Label(new Rect(0, 260, W, 40), "Prototip — Günler 1–5", center);
+            var logo = new GUIStyle(display) { fontSize = 140 };
+            GUI.Label(new Rect(0, 120, W, 150), "30 GÜN", logo);
+            var sub = new GUIStyle(display) { fontSize = 54 };
+            sub.normal.textColor = Accent;
+            GUI.Label(new Rect(0, 255, W, 60), "O R M A N", sub);
+            GUI.Label(new Rect(0, 310, W, 40), "Prototip — Günler 1–5", center);
 
             float x = W / 2 - 200;
             if (GUI.Button(new Rect(x, 360, 400, 60), "Oyun Kur (Host)"))
@@ -97,7 +132,7 @@ namespace ForestSurvival
         void DrawLobby(float W, float H, NetworkManager nm, GameManager gm)
         {
             Fill(new Rect(0, 0, W, H), new Color(0.05f, 0.08f, 0.06f, 0.7f));
-            GUI.Label(new Rect(0, 160, W, 80), "Lobi", title);
+            GUI.Label(new Rect(0, 150, W, 100), "LOBİ", new GUIStyle(display) { fontSize = 96 });
 
             float y = 280;
             foreach (var p in PlayerStats.All)
@@ -130,27 +165,38 @@ namespace ForestSurvival
             var inter = me != null ? me.GetComponent<PlayerInteraction>() : null;
             var rule = gm.CurrentRule;
 
-            // Sol üst: gün, kural, görev
-            Fill(new Rect(10, 10, 580, 270), new Color(0, 0, 0, 0.55f));
+            // Sol üst: görev takipçisi
             if (rule != null)
             {
-                GUI.Label(new Rect(24, 16, 540, 40), $"Gün {rule.dayNumber}: {rule.title}", big);
-                GUI.Label(new Rect(24, 56, 540, 24), Names.Of(rule.type), small);
-                GUI.Label(new Rect(24, 80, 550, 80), rule.description, normal);
-                string deadline = rule.deadline == QuestDeadline.NightStart ? " (gece başlamadan)" : "";
-                GUI.Label(new Rect(24, 160, 550, 70), $"Görev{deadline}: {rule.questText}", normal);
-                var qc = gm.IsQuestComplete() ? Color.green : Color.white;
-                var old = GUI.color; GUI.color = qc;
-                GUI.Label(new Rect(24, 236, 550, 30), $"İlerleme: {gm.QuestProgress.Value} / {gm.QuestGoal.Value}", normal);
-                GUI.color = old;
+                bool done = gm.IsQuestComplete();
+                Fill(new Rect(10, 10, 520, 168), Panel);
+                Fill(new Rect(10, 10, 6, 168), Accent);
+                var dayStyle = new GUIStyle(label) { fontSize = 18 };
+                GUI.Label(new Rect(30, 18, 480, 24), $"GÜN {rule.dayNumber}  ·  {Names.Of(rule.type).ToUpper()}", dayStyle);
+                GUI.Label(new Rect(30, 38, 480, 44), rule.title.ToUpper(), big);
+                GUI.Label(new Rect(30, 80, 480, 26), rule.description, small);
+                string deadline = rule.deadline == QuestDeadline.NightStart ? "  ·  gece başlamadan" : "";
+                var questStyle = new GUIStyle(normal) { font = fBodyBold };
+                questStyle.normal.textColor = done ? Good : Cream;
+                // Onay kutusu (yazı tipinde ✓ işareti olmadığı için çiziliyor)
+                Fill(new Rect(30, 117, 18, 18), done ? Good : new Color(1, 1, 1, 0.5f));
+                if (!done) Fill(new Rect(32, 119, 14, 14), Panel);
+                GUI.Label(new Rect(58, 112, 452, 50), rule.questText, questStyle);
+                float frac = gm.QuestGoal.Value > 0 ? Mathf.Clamp01(gm.QuestProgress.Value / (float)gm.QuestGoal.Value) : 0f;
+                Fill(new Rect(30, 160, 380, 6), new Color(1, 1, 1, 0.12f));
+                Fill(new Rect(30, 160, 380 * frac, 6), done ? Good : Accent);
+                GUI.Label(new Rect(420, 148, 100, 26), $"{gm.QuestProgress.Value}/{gm.QuestGoal.Value}{deadline.Substring(0, 0)}", label);
             }
 
             // Sağ üst: evre ve süre
             string phase = gm.Phase.Value switch { DayPhase.Day => "GÜNDÜZ", DayPhase.Night => "GECE", _ => "" };
             int t = Mathf.CeilToInt(Mathf.Max(0, gm.PhaseTimeLeft.Value));
-            Fill(new Rect(W - 230, 10, 220, 80), new Color(0, 0, 0, 0.55f));
-            GUI.Label(new Rect(W - 220, 14, 200, 36), phase, big);
-            GUI.Label(new Rect(W - 220, 50, 200, 30), $"{t / 60}:{t % 60:00}", normal);
+            Fill(new Rect(W - 230, 10, 220, 80), Panel);
+            Fill(new Rect(W - 230, 10, 220, 4), gm.IsNight ? new Color(0.45f, 0.55f, 1f) : Accent);
+            GUI.Label(new Rect(W - 215, 18, 200, 30), phase, label);
+            var clock = new GUIStyle(big) { fontSize = 44 };
+            if (t <= 30) clock.normal.textColor = Bad;
+            GUI.Label(new Rect(W - 215, 36, 200, 50), $"{t / 60}:{t % 60:00}", clock);
 
             // Sağ: depo
             var inv = TeamInventory.Instance;
@@ -205,6 +251,46 @@ namespace ForestSurvival
                 }
             }
 
+            // Görev bitti: kampa dönme çağrısı ve geri sayım
+            if (gm.Phase.Value == DayPhase.Day && gm.IsQuestComplete())
+            {
+                var call = new GUIStyle(label) { fontSize = 26, alignment = TextAnchor.MiddleCenter };
+                string msg = gm.CampCountdown.Value >= 0f
+                    ? $"HERKES KAMPTA  ·  GECE {Mathf.CeilToInt(gm.CampCountdown.Value)} SN İÇİNDE BAŞLIYOR"
+                    : "GÖREV TAMAM  ·  GECEYİ ERKEN BAŞLATMAK İÇİN HERKES KAMP ATEŞİNE DÖNSÜN";
+                Fill(new Rect(W / 2 - 420, 108, 840, 44), Panel);
+                if (gm.CampCountdown.Value >= 0f) call.normal.textColor = Good;
+                GUI.Label(new Rect(W / 2 - 420, 108, 840, 44), msg, call);
+            }
+
+            // Uçan "+1 Odun" yazıları
+            var fx = FxManager.Instance;
+            var cam = Camera.main;
+            if (fx != null && cam != null)
+            {
+                float scale = Screen.height / 1080f;
+                var floatStyle = new GUIStyle(big) { alignment = TextAnchor.MiddleCenter, fontSize = 32, fontStyle = FontStyle.Bold };
+                for (int i = fx.floating.Count - 1; i >= 0; i--)
+                {
+                    var f = fx.floating[i];
+                    float age = (Time.time - f.born) / FxManager.FloatDuration;
+                    if (age >= 1f) { fx.floating.RemoveAt(i); continue; }
+                    var sp = cam.WorldToScreenPoint(f.position + Vector3.up * Ease.OutCubic(age) * 0.8f);
+                    if (sp.z <= 0f) continue;
+                    float gx = sp.x / scale, gy = (Screen.height - sp.y) / scale;
+                    float pop = age < 0.15f ? Ease.OutBack(age / 0.15f) : 1f;
+                    floatStyle.fontSize = Mathf.RoundToInt(32 * pop);
+                    float alpha = age < 0.6f ? 1f : 1f - (age - 0.6f) / 0.4f;
+                    var old = GUI.color;
+                    GUI.color = new Color(0f, 0f, 0f, 0.85f * alpha);
+                    foreach (var o in new[] { new Vector2(-2, 0), new Vector2(2, 0), new Vector2(0, -2), new Vector2(0, 2), new Vector2(2, 2) })
+                        GUI.Label(new Rect(gx - 150 + o.x, gy - 20 + o.y, 300, 40), f.text, floatStyle);
+                    GUI.color = new Color(f.color.r, f.color.g, f.color.b, alpha);
+                    GUI.Label(new Rect(gx - 150, gy - 20, 300, 40), f.text, floatStyle);
+                    GUI.color = old;
+                }
+            }
+
             // Orta: nişangâh, ipucu, diriltme
             if (ctrl != null && ctrl.CursorLocked)
                 GUI.Label(new Rect(W / 2 - 10, H / 2 - 16, 20, 30), "+", center);
@@ -221,29 +307,104 @@ namespace ForestSurvival
             // Yardım
             if (showHelp)
             {
-                Fill(new Rect(10, 290, 400, 250), new Color(0, 0, 0, 0.45f));
-                GUI.Label(new Rect(20, 296, 380, 240),
+                Fill(new Rect(10, 188, 400, 250), Panel);
+                GUI.Label(new Rect(20, 194, 380, 240),
                     "WASD: yürü, Shift: koş\nE (basılı): topla / kaldır / su doldur\nF: su iç, G: yemek ye\n1: Çatı, 2: Meşale, 3: Su Arıtıcı\nR: döndür, Q: inşayı iptal\nEsc: imleci serbest bırak\nH: bu yardımı gizle" +
                     (nm.IsServer ? "\nF8 (host): evreyi atla (test)" : ""), small);
             }
+            else GUI.Label(new Rect(14, 186, 300, 24), "H: kontroller", small);
             if (Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.H) showHelp = !showHelp;
 
             // Sonuç ekranı
             if (gm.Phase.Value == DayPhase.Result)
             {
                 bool ok = gm.LastResultSuccess.Value;
-                Fill(new Rect(0, H / 2 - 110, W, 220), ok ? new Color(0f, 0.35f, 0.1f, 0.85f) : new Color(0.4f, 0f, 0f, 0.85f));
-                GUI.Label(new Rect(0, H / 2 - 90, W, 70), ok ? "GÜN TAMAMLANDI" : "GÜN BAŞARISIZ", title);
+                Fill(new Rect(0, H / 2 - 120, W, 240), new Color(0.03f, 0.05f, 0.04f, 0.88f));
+                Fill(new Rect(0, H / 2 - 120, W, 4), ok ? Good : Bad);
+                Fill(new Rect(0, H / 2 + 116, W, 4), ok ? Good : Bad);
+                var res = new GUIStyle(display) { fontSize = 96 };
+                res.normal.textColor = ok ? Good : Bad;
+                GUI.Label(new Rect(0, H / 2 - 105, W, 100), ok ? "GÜN TAMAMLANDI" : "GÜN BAŞARISIZ", res);
                 GUI.Label(new Rect(0, H / 2 - 10, W, 40), gm.LastResultReason.Value.ToString(), center);
                 GUI.Label(new Rect(0, H / 2 + 40, W, 40),
                     ok ? "Sonraki güne geçiliyor..." : "Gün baştan başlıyor...", center);
             }
         }
 
+        void Update()
+        {
+            var gm = GameManager.Instance;
+            if (gm == null) return;
+            var phase = gm.Phase.Value;
+            // Yeni gün ya da tekrar: giriş kartını başlat
+            int key = gm.DayIndex.Value * 1000 + gm.StatRetries.Value;
+            if (phase == DayPhase.Day && key != introKey)
+            {
+                introRetry = introKey >= 0 && gm.StatRetries.Value > 0 && key / 1000 == introKey / 1000;
+                introKey = key;
+                introStart = Time.time;
+                GameAudio.Play("sting", null, 0.9f, 0f);
+            }
+            if (phase == DayPhase.Result && lastPhase != DayPhase.Result)
+                GameAudio.Play(gm.LastResultSuccess.Value ? "sting" : "fail", null, 0.9f, 0f);
+            if (phase == DayPhase.Night && lastPhase == DayPhase.Day)
+                GameAudio.Play("fail", null, 0.5f, 0f);
+            lastPhase = phase;
+        }
+
+        void DrawDayIntro(float W, float H, GameManager gm)
+        {
+            float t = Time.time - introStart;
+            if (t < 0f || t > IntroDuration) return;
+            var rule = gm.CurrentRule;
+            if (rule == null) return;
+
+            // Zamanlama: 0–0.4 giriş, 4.3–5 çıkış
+            float inT = Mathf.Clamp01(t / 0.4f);
+            float outT = Mathf.Clamp01((t - (IntroDuration - 0.7f)) / 0.7f);
+            float a = Ease.OutCubic(inT) * (1f - Ease.OutCubic(outT));
+
+            Fill(new Rect(0, 0, W, H), new Color(0.02f, 0.03f, 0.02f, 0.72f * a));
+            var old = GUI.color;
+            GUI.color = new Color(1, 1, 1, a);
+
+            float cy = H * 0.5f;
+            float slide = (1f - Ease.OutBack(Mathf.Clamp01((t - 0.05f) / 0.5f))) * 40f;
+
+            var top = new GUIStyle(label) { fontSize = 28, alignment = TextAnchor.MiddleCenter };
+            if (introRetry) top.normal.textColor = Bad;
+            GUI.Label(new Rect(0, cy - 335 + slide, W, 40), introRetry ? "TEKRAR DENEME" : "YENİ BİR GÜN", top);
+
+            var num = new GUIStyle(display) { fontSize = 200 };
+            GUI.Label(new Rect(0, cy - 280 + slide, W, 210), $"GÜN {rule.dayNumber}", num);
+
+            var name = new GUIStyle(display) { fontSize = 86 };
+            name.normal.textColor = Accent;
+            float nameT = Ease.OutBack(Mathf.Clamp01((t - 0.25f) / 0.5f));
+            GUI.Label(new Rect(0, cy - 70 + (1f - nameT) * 30f, W, 90), rule.title.ToUpper(), name);
+
+            Fill(new Rect(W / 2 - 220 * nameT, cy + 30, 440 * nameT, 3), Accent);
+
+            var desc = new GUIStyle(normal) { fontSize = 28, alignment = TextAnchor.MiddleCenter };
+            GUI.Label(new Rect(W / 2 - 500, cy + 45, 1000, 80), rule.description, desc);
+
+            float questT = Mathf.Clamp01((t - 0.9f) / 0.4f);
+            GUI.color = new Color(1, 1, 1, a * questT);
+            var qh = new GUIStyle(label) { fontSize = 24, alignment = TextAnchor.MiddleCenter };
+            string deadline = rule.deadline == QuestDeadline.NightStart ? "GÖREV · GECE BAŞLAMADAN" : "GÖREV · GÜN BİTMEDEN";
+            GUI.Label(new Rect(0, cy + 140, W, 32), deadline, qh);
+            var q = new GUIStyle(normal) { font = fBodyBold, fontSize = 32, alignment = TextAnchor.MiddleCenter };
+            GUI.Label(new Rect(W / 2 - 600, cy + 175, 1200, 50), rule.questText, q);
+
+            GUI.color = old;
+        }
+
         void DrawVictory(float W, float H, GameManager gm)
         {
             Fill(new Rect(0, 0, W, H), new Color(0.02f, 0.06f, 0.1f, 0.92f));
-            GUI.Label(new Rect(0, 120, W, 80), "KURTULDUNUZ!", title);
+            var win = new GUIStyle(display) { fontSize = 120 };
+            win.normal.textColor = Accent;
+            GUI.Label(new Rect(0, 90, W, 130), "KURTULDUNUZ!", win);
             GUI.Label(new Rect(0, 200, W, 40), "Helikopter geldi. Kimse geride kalmadı.", center);
 
             int total = Mathf.RoundToInt(gm.StatTotalTime.Value);
@@ -265,7 +426,7 @@ namespace ForestSurvival
         void DrawToasts(float W)
         {
             toasts.RemoveAll(x => Time.unscaledTime > x.until);
-            float y = 100;
+            float y = 170;
             foreach (var (text, _) in toasts)
             {
                 Fill(new Rect(W / 2 - 360, y, 720, 40), new Color(0, 0, 0, 0.6f));

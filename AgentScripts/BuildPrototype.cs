@@ -196,7 +196,7 @@ public static class BuildPrototype
         {
             var go = new GameObject("Roof");
             go.AddComponent<NetworkObject>();
-            go.AddComponent<Structure>().type = StructureType.Roof;
+            var st = go.AddComponent<Structure>(); st.type = StructureType.Roof; st.workRequired = 6;
             foreach (var c in new[] { new Vector2(-1.4f, -1.4f), new Vector2(1.4f, -1.4f), new Vector2(-1.4f, 1.4f), new Vector2(1.4f, 1.4f) })
                 Prim(PrimitiveType.Cylinder, "Post", go.transform, new Vector3(c.x, 1.3f, c.y), new Vector3(0.15f, 1.3f, 0.15f), "Wood");
             Prim(PrimitiveType.Cube, "Top", go.transform, new Vector3(0, 2.7f, 0), new Vector3(3.4f, 0.2f, 3.4f), "Thatch");
@@ -207,7 +207,7 @@ public static class BuildPrototype
         {
             var go = new GameObject("Torch");
             go.AddComponent<NetworkObject>();
-            go.AddComponent<Structure>().type = StructureType.Torch;
+            var st = go.AddComponent<Structure>(); st.type = StructureType.Torch; st.workRequired = 2;
             go.AddComponent<LightSource>().radius = 7f;
             Prim(PrimitiveType.Cylinder, "Stick", go.transform, new Vector3(0, 0.75f, 0), new Vector3(0.1f, 0.75f, 0.1f), "Wood");
             Prim(PrimitiveType.Sphere, "Flame", go.transform, new Vector3(0, 1.6f, 0), new Vector3(0.3f, 0.35f, 0.3f), "Fire", keepCollider: false);
@@ -219,7 +219,7 @@ public static class BuildPrototype
         {
             var go = new GameObject("WaterPurifier");
             go.AddComponent<NetworkObject>();
-            go.AddComponent<Structure>().type = StructureType.WaterPurifier;
+            var st = go.AddComponent<Structure>(); st.type = StructureType.WaterPurifier; st.workRequired = 5;
             go.AddComponent<WaterPurifier>();
             Prim(PrimitiveType.Cube, "Tank", go.transform, new Vector3(0, 0.6f, 0), new Vector3(1f, 1.2f, 1f), "Purifier");
             Prim(PrimitiveType.Cylinder, "Funnel", go.transform, new Vector3(0, 1.35f, 0), new Vector3(1.2f, 0.1f, 1.2f), "Wood", keepCollider: false);

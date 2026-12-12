@@ -104,7 +104,7 @@ namespace ForestSurvival
             foreach (var h in hits)
             {
                 var s = h.collider.GetComponentInParent<Structure>();
-                if (s != null && s.type == StructureType.Roof) return true;
+                if (s != null && s.type == StructureType.Roof && s.IsComplete) return true;
             }
             return false;
         }

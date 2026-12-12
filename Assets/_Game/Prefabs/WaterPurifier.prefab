@@ -77,6 +77,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ForestSurvival.Structure
   ShowTopMostFoldoutHeaderGroup: 1
   type: 2
+  workRequired: 5
+  Work:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
 --- !u!114 &3190240060657531720
 MonoBehaviour:
   m_ObjectHideFlags: 0

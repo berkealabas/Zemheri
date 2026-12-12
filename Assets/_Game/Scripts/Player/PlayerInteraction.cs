@@ -13,6 +13,7 @@ namespace ForestSurvival
         public float gatherCooldown = 0.45f;
         public float reviveSeconds = 5f;
         public float doctorReviveSeconds = 2f;
+        public float buildCooldown = 0.45f;
         public float drinkAmount = 40f;
         public float eatHeal = 20f;
 
@@ -28,6 +29,7 @@ namespace ForestSurvival
         GameObject ghost;
         bool ghostValid;
         Vector3 ghostPos;
+        ToolViewModel tool;
 
         void Awake()
         {
@@ -35,9 +37,16 @@ namespace ForestSurvival
             stats = GetComponent<PlayerStats>();
         }
 
+        public override void OnNetworkSpawn()
+        {
+            if (IsOwner && controller != null && controller.Cam != null)
+                tool = ToolViewModel.Create(controller.Cam, controller);
+        }
+
         public override void OnNetworkDespawn()
         {
             if (ghost != null) Destroy(ghost);
+            if (tool != null) Destroy(tool.gameObject);
         }
 
         void Update()
@@ -47,6 +56,7 @@ namespace ForestSurvival
 
             var gm = GameManager.Instance;
             bool playing = gm != null && gm.IsPlaying;
+            if (tool != null) tool.SetVisible(stats != null && stats.IsAlive && !BuildMode.HasValue);
             if (!playing || stats == null || !stats.IsAlive || controller.Cam == null)
             {
                 ReviveProgress = 0f;
@@ -98,6 +108,21 @@ namespace ForestSurvival
             }
             ReviveProgress = 0f;
 
+            // Yarım kalmış yapı: basılı tutarak çekiçle inşa et
+            var site = hit.collider.GetComponentInParent<Structure>();
+            if (site != null && !site.IsComplete)
+            {
+                Prompt = $"E (basılı): {Names.Of(site.type)} inşa et  ({site.Work.Value}/{site.workRequired})";
+                if (GameInput.InteractHeld() && Time.time >= nextGather)
+                {
+                    nextGather = Time.time + buildCooldown;
+                    controller.MakeNoise(0.6f, 0.5f);
+                    if (tool != null) tool.Swing();
+                    BuildHitRpc(site.NetworkObject);
+                }
+                return;
+            }
+
             var node = hit.collider.GetComponentInParent<ResourceNode>();
             if (node != null && !node.IsDepleted)
             {
@@ -106,13 +131,14 @@ namespace ForestSurvival
                 {
                     nextGather = Time.time + gatherCooldown;
                     controller.MakeNoise(node.gatherNoise, 0.6f);
+                    if (tool != null && node.yields != ResourceType.Food) tool.Swing();
                     GatherRpc(node.NetworkObject);
                 }
                 return;
             }
 
             var purifier = hit.collider.GetComponentInParent<WaterPurifier>();
-            if (purifier != null)
+            if (purifier != null && purifier.Ready)
             {
                 Prompt = $"E: Arıtılmış suyu al ({purifier.Stored.Value})";
                 if (GameInput.InteractDown()) CollectPurifierRpc(purifier.NetworkObject);
@@ -215,6 +241,7 @@ namespace ForestSurvival
             if (taken <= 0) return;
             TeamInventory.Instance.Add(node.yields, taken);
             gm.ReportGathered(node.yields, taken);
+            node.ServerPlayHit(OwnerClientId, taken, transform.position);
         }
 
         [Rpc(SendTo.Server)]
@@ -282,6 +309,18 @@ namespace ForestSurvival
             if (gm == null) return;
             var error = gm.TryBuild(stats, type, position, yaw);
             if (error != null) ToastOwnerRpc(error);
+        }
+
+        [Rpc(SendTo.Server)]
+        void BuildHitRpc(NetworkObjectReference siteRef)
+        {
+            var gm = GameManager.Instance;
+            if (gm == null || !gm.IsPlaying || !stats.IsAlive) return;
+            if (!siteRef.TryGet(out var no)) return;
+            var site = no.GetComponent<Structure>();
+            if (site == null || Vector3.Distance(site.transform.position, transform.position) > reach + 3f) return;
+            int work = stats.Role.Value == PlayerRole.Muhendis ? 2 : 1;
+            site.ServerAddWork(work, OwnerClientId, transform.position);
         }
 
         [Rpc(SendTo.Server)]
