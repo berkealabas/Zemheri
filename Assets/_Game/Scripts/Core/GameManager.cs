@@ -25,7 +25,7 @@ namespace ForestSurvival
         [Header("Günler")]
         public DayRule[] rules;
         public float dayDuration = 240f;
-        public float nightDuration = 120f;
+        public float nightDuration = 90f;
         public float resultDuration = 6f;
 
         [Header("Oyuncular")]
@@ -70,6 +70,7 @@ namespace ForestSurvival
         readonly Dictionary<ulong, int> drinksToday = new();
         readonly HashSet<ulong> structuresAtDayStart = new();
         readonly Dictionary<ulong, float> noisyTime = new();
+        float acidTimer;
         int foodToday;
         int totalToday;
 
@@ -167,6 +168,7 @@ namespace ForestSurvival
             }
 
             TickCampReady(dt);
+            TickAcidDamage(dt);
 
             if (PhaseTimeLeft.Value > 0f) return;
 
@@ -189,6 +191,21 @@ namespace ForestSurvival
                 if (!done) Fail("Görev gün bitmeden tamamlanmadı.");
                 else Succeed();
             }
+        }
+
+        /// <summary>Asit yağmuru gecesi: belirli aralıklarla rastgele bir çatı erir, oyuncular onarmalı.</summary>
+        void TickAcidDamage(float dt)
+        {
+            var r = CurrentRule;
+            if (r == null || !r.nightAcidRain || !IsNight) { acidTimer = 0f; return; }
+            acidTimer += dt;
+            // Oyuncu sayısı arttıkça daha sık erir
+            float interval = Mathf.Lerp(9f, 4f, Mathf.InverseLerp(1, 6, PlayerStats.All.Count));
+            if (acidTimer < interval) return;
+            acidTimer = 0f;
+            var roofs = Structure.All.FindAll(s => s.type == StructureType.Roof && s.Work.Value > 0);
+            if (roofs.Count == 0) return;
+            roofs[Random.Range(0, roofs.Count)].ServerDamage(2);
         }
 
         /// <summary>Gündüz görevi bittiyse ve herkes kamp ateşinin başındaysa geri sayımla geceye geç.</summary>

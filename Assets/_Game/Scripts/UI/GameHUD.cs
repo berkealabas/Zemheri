@@ -309,7 +309,7 @@ namespace ForestSurvival
             {
                 Fill(new Rect(10, 188, 400, 250), Panel);
                 GUI.Label(new Rect(20, 194, 380, 240),
-                    "WASD: yürü, Shift: koş\nE (basılı): topla / kaldır / su doldur\nF: su iç, G: yemek ye\n1: Çatı, 2: Meşale, 3: Su Arıtıcı\nR: döndür, Q: inşayı iptal\nEsc: imleci serbest bırak\nH: bu yardımı gizle" +
+                    "WASD: yürü, Shift: koş\nBoşluk: zıpla, Ctrl/C: çömel (sessiz)\nE (basılı): topla / kaldır / su doldur\nF: su iç, G: yemek ye\n1: Çatı, 2: Meşale, 3: Su Arıtıcı\nR: döndür, Q: inşayı iptal\nEsc: imleci serbest bırak\nH: bu yardımı gizle" +
                     (nm.IsServer ? "\nF8 (host): evreyi atla (test)" : ""), small);
             }
             else GUI.Label(new Rect(14, 186, 300, 24), "H: kontroller", small);

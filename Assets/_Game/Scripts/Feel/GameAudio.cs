@@ -43,18 +43,20 @@ namespace ForestSurvival
                 s.maxDistance = 45f;
                 pool.Add(s);
             }
+            // Ortam döngüleri sadece gerçek ses dosyası varsa çalar (kodla üretilenler rahatsız ediciydi)
             ambience = gameObject.AddComponent<AudioSource>();
             ambience.loop = true;
             ambience.spatialBlend = 0f;
-            ambience.clip = Get("ambience_forest");
+            ambience.clip = Resources.Load<AudioClip>("Audio/ambience_forest");
             ambience.volume = 0.35f * AmbientVolume;
-            ambience.Play();
+            if (ambience.clip != null) ambience.Play();
 
+            var fireClip = Resources.Load<AudioClip>("Audio/fire_loop");
             var fire = GameObject.Find("Camp/Campfire");
-            if (fire != null)
+            if (fire != null && fireClip != null)
             {
                 var fs = fire.AddComponent<AudioSource>();
-                fs.clip = Get("fire_loop");
+                fs.clip = fireClip;
                 fs.loop = true;
                 fs.spatialBlend = 1f;
                 fs.rolloffMode = AudioRolloffMode.Linear;

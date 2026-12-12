@@ -31,6 +31,8 @@ namespace ForestSurvival
         public static bool BuildCancelDown() => K != null && (K.qKey.wasPressedThisFrame || K.digit0Key.wasPressedThisFrame);
         public static bool RotateDown() => K != null && K.rKey.wasPressedThisFrame;
         public static bool DebugSkipDown() => K != null && K.f8Key.wasPressedThisFrame;
+        public static bool JumpDown() => K != null && K.spaceKey.wasPressedThisFrame;
+        public static bool CrouchHeld() => K != null && (K.leftCtrlKey.isPressed || K.cKey.isPressed);
 
         public static int BuildSlotDown()
         {
@@ -53,6 +55,8 @@ namespace ForestSurvival
         public static bool BuildCancelDown() => Input.GetKeyDown(KeyCode.Q) || Input.GetKeyDown(KeyCode.Alpha0);
         public static bool RotateDown() => Input.GetKeyDown(KeyCode.R);
         public static bool DebugSkipDown() => Input.GetKeyDown(KeyCode.F8);
+        public static bool JumpDown() => Input.GetKeyDown(KeyCode.Space);
+        public static bool CrouchHeld() => Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.C);
 
         public static int BuildSlotDown()
         {

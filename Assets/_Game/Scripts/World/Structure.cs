@@ -122,6 +122,24 @@ namespace ForestSurvival
             BuildHitFxRpc(builderId, builderPos, IsComplete);
         }
 
+        /// <summary>Sunucu: asit yağmuru gibi hasarlar yapıyı geri taslağa döndürür.</summary>
+        public void ServerDamage(int amount)
+        {
+            if (!IsServer || Work.Value <= 0) return;
+            Work.Value = Mathf.Max(0, Work.Value - amount);
+            DamageFxRpc();
+        }
+
+        [Rpc(SendTo.Everyone)]
+        void DamageFxRpc()
+        {
+            var pos = transform.position + Vector3.up * 2.6f;
+            FxManager.Emit(FxManager.Burst.Leaves, pos, 10);
+            FxManager.Shake(transform, 2.5f, 0.3f);
+            GameAudio.Play("stone", pos, 0.6f, 0.2f);
+            FxManager.Float(pos + Vector3.up * 0.3f, "Asit çatıyı eritiyor! Onar!", new Color(0.7f, 1f, 0.3f));
+        }
+
         [Rpc(SendTo.Everyone)]
         void BuildHitFxRpc(ulong builderId, Vector3 builderPos, bool completed)
         {

@@ -11,6 +11,11 @@ namespace ForestSurvival
         public float sprintSpeed = 7f;
         public float lookSensitivity = 2f;
         public float gravity = -20f;
+        public float jumpHeight = 1.1f;
+        public float jumpStaminaCost = 12f;
+        public float crouchSpeed = 2f;
+        public float standHeight = 1.8f;
+        public float crouchHeight = 1.1f;
         public float maxStamina = 100f;
         public float sprintCostPerSecond = 20f;
         public float staminaRegenPerSecond = 12f;
@@ -25,6 +30,9 @@ namespace ForestSurvival
         public float Stamina { get; private set; }
         /// <summary>0 = duruyor, 1 = koşuyor. Baltanın sallanması için.</summary>
         public float MoveSpeedNormalized { get; private set; }
+        public bool IsCrouching { get; private set; }
+        float landingDip;
+        bool wasGrounded = true;
 
         float shake;
 
@@ -102,7 +110,9 @@ namespace ForestSurvival
             {
                 playerCamera.transform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
                 var lp = playerCamera.transform.localPosition;
-                lp.y = Mathf.Lerp(lp.y, alive ? 1.6f : 0.4f, Time.deltaTime * 6f);
+                float eye = !alive ? 0.4f : (IsCrouching ? 1.0f : 1.6f);
+                lp.y = Mathf.Lerp(lp.y, eye - landingDip, Time.deltaTime * 10f);
+                landingDip = Mathf.MoveTowards(landingDip, 0f, Time.deltaTime * 1.5f);
                 lp.x = 0f;
                 if (shake > 0.001f)
                 {
@@ -117,14 +127,42 @@ namespace ForestSurvival
 
             // Hareket
             Vector2 input = canAct ? GameInput.Move() : Vector2.zero;
-            bool wantsSprint = canAct && GameInput.Sprint() && input.y > 0.1f && Stamina > 1f;
-            float speed = wantsSprint ? sprintSpeed : walkSpeed;
+
+            // Çömelme: basılı tut. Üstte engel varsa ayağa kalkılmaz.
+            bool wantCrouch = canAct && GameInput.CrouchHeld();
+            if (!wantCrouch && IsCrouching)
+            {
+                var top = transform.position + Vector3.up * (crouchHeight - 0.1f);
+                if (Physics.SphereCast(top, cc.radius * 0.9f, Vector3.up, out _, standHeight - crouchHeight + 0.1f, ~0, QueryTriggerInteraction.Ignore))
+                    wantCrouch = true;
+            }
+            if (wantCrouch != IsCrouching)
+            {
+                IsCrouching = wantCrouch;
+                cc.height = IsCrouching ? crouchHeight : standHeight;
+                cc.center = new Vector3(0f, cc.height / 2f, 0f);
+            }
+
+            bool wantsSprint = canAct && !IsCrouching && GameInput.Sprint() && input.y > 0.1f && Stamina > 1f;
+            float speed = IsCrouching ? crouchSpeed : (wantsSprint ? sprintSpeed : walkSpeed);
 
             Vector3 move = (transform.right * input.x + transform.forward * input.y);
             if (move.sqrMagnitude > 1f) move.Normalize();
             move *= speed;
 
-            if (cc.isGrounded && verticalVelocity < 0f) verticalVelocity = -2f;
+            bool grounded = cc.isGrounded;
+            if (grounded && !wasGrounded && verticalVelocity < -6f)
+                landingDip = Mathf.Clamp(-verticalVelocity * 0.02f, 0.05f, 0.25f);
+            wasGrounded = grounded;
+            if (grounded && verticalVelocity < 0f) verticalVelocity = -2f;
+
+            // Zıplama
+            if (canAct && grounded && !IsCrouching && GameInput.JumpDown() && Stamina >= jumpStaminaCost)
+            {
+                verticalVelocity = Mathf.Sqrt(2f * -gravity * jumpHeight);
+                Stamina -= jumpStaminaCost;
+                MakeNoise(0.6f, 0.4f);
+            }
             verticalVelocity += gravity * Time.deltaTime;
             move.y = verticalVelocity;
             if (cc.enabled) cc.Move(move * Time.deltaTime);
@@ -136,7 +174,7 @@ namespace ForestSurvival
             else Stamina = Mathf.Min(maxStamina, Stamina + staminaRegenPerSecond * Time.deltaTime);
 
             // Gürültü: koşmak 1.0, yürümek 0.3, durmak 0
-            float noise = !moving ? 0f : (wantsSprint ? 1f : 0.3f);
+            float noise = !moving ? 0f : (wantsSprint ? 1f : (IsCrouching ? 0.08f : 0.3f));
             if (Time.time < noiseSpikeUntil) noise = Mathf.Max(noise, noiseSpikeLevel);
             if (Mathf.Abs(Noise.Value - noise) > 0.05f) Noise.Value = noise;
         }
