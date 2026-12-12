@@ -86,7 +86,9 @@ namespace ForestSurvival
             if (visual != null && !depleted) FxManager.Shake(visual.transform, tree ? 3.5f : 6f, tree ? 0.35f : 0.25f);
 
             var nm = NetworkManager;
-            if (nm != null && nm.LocalClientId == gathererId)
+            if (tree && nm != null && nm.LocalClientId == gathererId)
+                nm.LocalClient?.PlayerObject?.GetComponent<PlayerController>()?.AddShake(0.1f);
+            if (nm != null && nm.LocalClientId == gathererId && amount > 0)
             {
                 FxManager.Float(hitPos + Vector3.up * 0.4f, $"+{amount} {Names.Of(yields)}", new Color(1f, 0.92f, 0.6f));
                 GameAudio.Play("pickup", null, 0.6f);

@@ -30,6 +30,7 @@ namespace ForestSurvival
         bool ghostValid;
         Vector3 ghostPos;
         ToolViewModel tool;
+        Log helpingLog;
 
         void Awake()
         {
@@ -56,7 +57,10 @@ namespace ForestSurvival
 
             var gm = GameManager.Instance;
             bool playing = gm != null && gm.IsPlaying;
-            if (tool != null) tool.SetVisible(stats != null && stats.IsAlive && !BuildMode.HasValue);
+            var carrying = Log.CarriedBy(OwnerClientId);
+            if (helpingLog != null && (!helpingLog.IsSpawned || !helpingLog.IsCarried || Vector3.Distance(helpingLog.transform.position, transform.position) > helpingLog.helperRange))
+                helpingLog = null;
+            if (tool != null) tool.SetVisible(stats != null && stats.IsAlive && !BuildMode.HasValue && carrying == null && helpingLog == null);
             if (!playing || stats == null || !stats.IsAlive || controller.Cam == null)
             {
                 ReviveProgress = 0f;
@@ -68,6 +72,24 @@ namespace ForestSurvival
             if (!controller.CursorLocked)
             {
                 if (GameInput.PrimaryDown()) PlayerController.LockCursor(true);
+                return;
+            }
+
+            // Kütük taşıyorsa: bırak ya da fırlat
+            if (carrying != null)
+            {
+                SetBuildMode(null);
+                bool heavy = carrying.IsBig && carrying.Helpers.Value == 0;
+                Prompt = (heavy ? "ÇOK AĞIR! Biri yardım etsin  ·  " : "") + "E: bırak  ·  Sol tık: fırlat  ·  Odun yığınına götür";
+                if (GameInput.InteractDown()) carrying.Drop(Vector3.zero);
+                else if (GameInput.PrimaryDown()) carrying.Drop(controller.Cam.transform.forward);
+                return;
+            }
+            // Başkasının büyük kütüğüne yardım ediyorsa
+            if (helpingLog != null)
+            {
+                Prompt = "Taşımaya yardım ediyorsun  ·  yanında kal  ·  E: bırak";
+                if (GameInput.InteractDown()) { helpingLog.ReleaseRpc(); helpingLog = null; }
                 return;
             }
 
@@ -108,6 +130,23 @@ namespace ForestSurvival
             }
             ReviveProgress = 0f;
 
+            // Kütük: al ya da taşımaya yardım et
+            var log = hit.collider.GetComponentInParent<Log>();
+            if (log != null)
+            {
+                if (!log.IsCarried)
+                {
+                    Prompt = log.IsBig ? "E: Büyük kütüğü kaldır (tek başına çok ağır)" : "E: Kütüğü al";
+                    if (GameInput.InteractDown()) log.GrabRpc();
+                }
+                else if (log.IsBig && !log.CarriedByLocal)
+                {
+                    Prompt = "E: Taşımaya yardım et";
+                    if (GameInput.InteractDown()) { log.GrabRpc(); helpingLog = log; }
+                }
+                return;
+            }
+
             // Yarım kalmış yapı: basılı tutarak çekiçle inşa et
             var site = hit.collider.GetComponentInParent<Structure>();
             if (site != null && !site.IsComplete)
@@ -126,7 +165,9 @@ namespace ForestSurvival
             var node = hit.collider.GetComponentInParent<ResourceNode>();
             if (node != null && !node.IsDepleted)
             {
-                Prompt = $"E: {Names.Of(node.yields)} topla ({node.Remaining.Value})";
+                Prompt = node.yields == ResourceType.Wood
+                    ? $"E (basılı): Ağacı kes ({node.Remaining.Value} vuruş)  ·  dikkat, devrilince ezer!"
+                    : $"E: {Names.Of(node.yields)} topla ({node.Remaining.Value})";
                 if (GameInput.InteractHeld() && Time.time >= nextGather)
                 {
                     nextGather = Time.time + gatherCooldown;
@@ -236,6 +277,15 @@ namespace ForestSurvival
             // Kesirli çarpan: 1.5 => her toplamada 1, yarı ihtimalle 2
             int whole = Mathf.FloorToInt(mult);
             int amount = Mathf.Max(1, whole + (Random.value < mult - whole ? 1 : 0));
+
+            if (node.yields == ResourceType.Wood)
+            {
+                // Ağaç: her vuruş gövdeyi biraz daha keser; son vuruşta devrilir ve kütüklere ayrılır
+                if (node.Take(1) <= 0) return;
+                node.ServerPlayHit(OwnerClientId, 0, transform.position);
+                if (node.IsDepleted) gm.ServerFellTree(node, transform.position);
+                return;
+            }
 
             int taken = node.Take(amount);
             if (taken <= 0) return;

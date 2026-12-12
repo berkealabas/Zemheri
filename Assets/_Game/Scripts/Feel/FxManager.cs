@@ -206,11 +206,13 @@ namespace ForestSurvival
                 yield return null;
             }
 
-            yield return new WaitForSeconds(2.5f);
+            yield return new WaitForSeconds(0.1f);
 
-            // Toprağa göm
+            // Gövde kütüklere ayrılıyor: yaprak ve toz patlaması, kopya hızla kaybolur
+            Emit(Burst.Leaves, basePos + dir * 4f + Vector3.up * 1f, 30);
+            Emit(Burst.Dust, basePos + dir * 3f, 12);
             var start = pivot.position;
-            for (float t = 0f; t < 1f; t += Time.deltaTime / 1.5f)
+            for (float t = 0f; t < 1f; t += Time.deltaTime / 0.35f)
             {
                 pivot.position = start + Vector3.down * Ease.InQuad(t) * 1.5f;
                 yield return null;

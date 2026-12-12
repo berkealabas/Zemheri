@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: Day04
   m_EditorClassIdentifier: Assembly-CSharp::ForestSurvival.DayRule
   dayNumber: 4
-  title: "Bereketli G\xFCn"
+  title: "Hafif G\xFCn"
   type: 3
-  description: "Orman c\xF6mert: toplama %50 daha verimli."
+  description: "Yer\xE7ekimi zay\u0131flad\u0131! Uzun z\u0131play\u0131n, k\xFCt\xFCkler u\xE7u\u015Fuyor. Toplama %50 daha verimli."
   questText: Depoya toplam 100 kaynak koy.
   questType: 3
   questStructure: 0
@@ -27,6 +27,7 @@ MonoBehaviour:
   waterSourcesDry: 0
   noiseThreshold: 0
   gatherMultiplier: 1.5
+  gravityMultiplier: 0.35
   darknessHurts: 0
   darknessDamagePerSecond: 5
   darknessGrace: 3

@@ -34,6 +34,10 @@ namespace ForestSurvival
         [Header("Kaynak")]
         public float gatherMultiplier = 1f;
 
+        [Header("Çılgınlık")]
+        [Tooltip("1 = normal. 0.35 = ay yüzeyi gibi: uzun zıplamalar, uçuşan kütükler.")]
+        public float gravityMultiplier = 1f;
+
         [Header("Karanlık")]
         public bool darknessHurts;
         public float darknessDamagePerSecond = 5f;

@@ -38,6 +38,12 @@ namespace ForestSurvival
         [Header("Yaratık")]
         public NetworkObject creaturePrefab;
 
+        [Header("Kütükler")]
+        public NetworkObject smallLogPrefab;
+        public NetworkObject bigLogPrefab;
+        public float treeCrushLength = 7f;
+        public float treeCrushDamage = 30f;
+
         public NetworkVariable<int> DayIndex = new(0);
         public NetworkVariable<DayPhase> Phase = new(DayPhase.Lobby);
         public NetworkVariable<float> PhaseTimeLeft = new(0f);
@@ -69,6 +75,7 @@ namespace ForestSurvival
         // Sunucu tarafı gün içi sayaçlar
         readonly Dictionary<ulong, int> drinksToday = new();
         readonly HashSet<ulong> structuresAtDayStart = new();
+        readonly HashSet<ulong> logsAtDayStart = new();
         readonly Dictionary<ulong, float> noisyTime = new();
         float acidTimer;
         int foodToday;
@@ -135,6 +142,7 @@ namespace ForestSurvival
         void Update()
         {
             if (!IsServer) return;
+            if (Phase.Value != DayPhase.Lobby) TickWoodPile();
 
             if (GameInput.DebugSkipDown() && IsPlaying) PhaseTimeLeft.Value = 0.01f;
 
@@ -403,6 +411,83 @@ namespace ForestSurvival
             }
         }
 
+        // ---------- Kütükler ve devrilen ağaçlar ----------
+
+        /// <summary>Sunucu: ağaç devrildi. Düşüş anında yolundakileri savurur, sonra kütüklere ayrılır.</summary>
+        public void ServerFellTree(ResourceNode tree, Vector3 gathererPos)
+        {
+            if (!IsServer || tree == null) return;
+            StartCoroutine(FellRoutine(tree.transform.position, gathererPos));
+        }
+
+        System.Collections.IEnumerator FellRoutine(Vector3 basePos, Vector3 gathererPos)
+        {
+            var dir = basePos - gathererPos; dir.y = 0f;
+            if (dir.sqrMagnitude < 0.01f) dir = Vector3.forward;
+            dir.Normalize();
+
+            // Ağacın yere çarpma anı (FxManager'daki devrilme süresiyle aynı)
+            yield return new WaitForSeconds(1.05f);
+
+            foreach (var p in PlayerStats.All)
+            {
+                if (p == null || !p.IsAlive) continue;
+                var rel = p.transform.position - basePos; rel.y = 0f;
+                float along = Vector3.Dot(rel, dir);
+                if (along < 0.6f || along > treeCrushLength) continue;
+                var side = rel - dir * along;
+                if (side.magnitude > 1.4f) continue;
+
+                p.Damage(treeCrushDamage);
+                var push = (side.sqrMagnitude > 0.01f ? side.normalized : Vector3.Cross(Vector3.up, dir)) * 7f + dir * 3f + Vector3.up * 6f;
+                p.GetComponent<PlayerController>()?.KnockbackFromServer(push);
+                AnnounceRpc($"Ağaç {p.DisplayName} oyuncusunun üstüne devrildi!");
+            }
+
+            yield return new WaitForSeconds(0.15f);
+            if (Phase.Value == DayPhase.Lobby || Phase.Value == DayPhase.Victory) yield break;
+
+            // Kütükler: gövde boyunca bir büyük, iki küçük
+            SpawnLog(bigLogPrefab, basePos + dir * 3.2f, dir);
+            SpawnLog(smallLogPrefab, basePos + dir * 1.1f, dir);
+            SpawnLog(smallLogPrefab, basePos + dir * 5.6f, dir);
+        }
+
+        void SpawnLog(NetworkObject prefab, Vector3 pos, Vector3 dir)
+        {
+            if (prefab == null) return;
+            var t = Terrain.activeTerrain;
+            if (t != null) pos.y = t.SampleHeight(pos) + t.transform.position.y + 0.7f;
+            else pos.y += 0.7f;
+            var rot = Quaternion.LookRotation(Vector3.Cross(Vector3.up, dir));
+            var no = Instantiate(prefab, pos, rot);
+            no.Spawn(true);
+        }
+
+        void TickWoodPile()
+        {
+            for (int i = Log.All.Count - 1; i >= 0; i--)
+            {
+                var log = Log.All[i];
+                if (log == null || !log.IsSpawned || log.IsCarried) continue;
+                var pile = WoodPile.Near(log.transform.position);
+                if (pile == null) continue;
+                TeamInventory.Instance.Add(ResourceType.Wood, log.woodValue);
+                ReportGathered(ResourceType.Wood, log.woodValue);
+                DepositFxRpc(log.transform.position, log.woodValue);
+                log.NetworkObject.Despawn(true);
+            }
+        }
+
+        [Rpc(SendTo.Everyone)]
+        void DepositFxRpc(Vector3 pos, int amount)
+        {
+            FxManager.Emit(FxManager.Burst.WoodChips, pos, 12);
+            FxManager.Float(pos + Vector3.up * 0.8f, $"+{amount} Odun", new Color(1f, 0.85f, 0.45f));
+            GameAudio.Play("thud", pos, 0.5f, 0.1f);
+            GameAudio.Play("pickup", pos, 0.8f);
+        }
+
         // ---------- Dünya anlık görüntüsü ----------
 
         void SnapshotWorld()
@@ -412,6 +497,8 @@ namespace ForestSurvival
             foreach (var n in ResourceNode.All) n.TakeSnapshot();
             structuresAtDayStart.Clear();
             foreach (var s in Structure.All) structuresAtDayStart.Add(s.NetworkObjectId);
+            logsAtDayStart.Clear();
+            foreach (var l in Log.All) logsAtDayStart.Add(l.NetworkObjectId);
         }
 
         void RestoreWorld()
@@ -423,6 +510,11 @@ namespace ForestSurvival
                 var s = Structure.All[i];
                 if (!structuresAtDayStart.Contains(s.NetworkObjectId))
                     s.NetworkObject.Despawn(true);
+            }
+            for (int i = Log.All.Count - 1; i >= 0; i--)
+            {
+                var l = Log.All[i];
+                if (l != null && !logsAtDayStart.Contains(l.NetworkObjectId)) l.NetworkObject.Despawn(true);
             }
         }
 

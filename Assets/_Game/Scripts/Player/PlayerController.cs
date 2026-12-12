@@ -32,6 +32,7 @@ namespace ForestSurvival
         public float MoveSpeedNormalized { get; private set; }
         public bool IsCrouching { get; private set; }
         float landingDip;
+        Vector3 knockback;
         bool wasGrounded = true;
 
         float shake;
@@ -143,8 +144,13 @@ namespace ForestSurvival
                 cc.center = new Vector3(0f, cc.height / 2f, 0f);
             }
 
-            bool wantsSprint = canAct && !IsCrouching && GameInput.Sprint() && input.y > 0.1f && Stamina > 1f;
-            float speed = IsCrouching ? crouchSpeed : (wantsSprint ? sprintSpeed : walkSpeed);
+            // Kütük taşıma: büyük kütük tek başına çok ağır
+            var carried = Log.CarriedBy(OwnerClientId);
+            bool heavy = carried != null && carried.IsBig && carried.Helpers.Value == 0;
+            float carryMult = carried == null ? 1f : (carried.IsBig ? (heavy ? 0.4f : 0.85f) : 0.9f);
+
+            bool wantsSprint = canAct && !IsCrouching && !heavy && GameInput.Sprint() && input.y > 0.1f && Stamina > 1f;
+            float speed = (IsCrouching ? crouchSpeed : (wantsSprint ? sprintSpeed : walkSpeed)) * carryMult;
 
             Vector3 move = (transform.right * input.x + transform.forward * input.y);
             if (move.sqrMagnitude > 1f) move.Normalize();
@@ -157,13 +163,18 @@ namespace ForestSurvival
             if (grounded && verticalVelocity < 0f) verticalVelocity = -2f;
 
             // Zıplama
-            if (canAct && grounded && !IsCrouching && GameInput.JumpDown() && Stamina >= jumpStaminaCost)
+            var rule = gm != null ? gm.CurrentRule : null;
+            float gMult = rule != null ? rule.gravityMultiplier : 1f;
+            if (canAct && grounded && !IsCrouching && !heavy && GameInput.JumpDown() && Stamina >= jumpStaminaCost)
             {
+                // Zıplama hızı normal yerçekimine göre: düşük yerçekiminde çok daha yükseğe çıkılır
                 verticalVelocity = Mathf.Sqrt(2f * -gravity * jumpHeight);
                 Stamina -= jumpStaminaCost;
                 MakeNoise(0.6f, 0.4f);
             }
-            verticalVelocity += gravity * Time.deltaTime;
+            verticalVelocity += gravity * gMult * Time.deltaTime;
+            move += knockback;
+            knockback = Vector3.MoveTowards(knockback, Vector3.zero, (grounded ? 14f : 4f) * Time.deltaTime);
             move.y = verticalVelocity;
             if (cc.enabled) cc.Move(move * Time.deltaTime);
 
@@ -184,6 +195,20 @@ namespace ForestSurvival
         {
             noiseSpikeLevel = level;
             noiseSpikeUntil = Time.time + duration;
+        }
+
+        /// <summary>Sunucu çağırır: oyuncuyu savurur (devrilen ağaç gibi).</summary>
+        public void KnockbackFromServer(Vector3 impulse)
+        {
+            if (IsServer) KnockbackRpc(impulse);
+        }
+
+        [Rpc(SendTo.Owner)]
+        void KnockbackRpc(Vector3 impulse)
+        {
+            knockback += new Vector3(impulse.x, 0f, impulse.z);
+            verticalVelocity = Mathf.Max(verticalVelocity, impulse.y);
+            AddShake(0.45f);
         }
 
         public void Teleport(Vector3 position)
