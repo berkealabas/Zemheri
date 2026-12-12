@@ -77,6 +77,9 @@ namespace ForestSurvival
 
             if (GameInput.CancelDown()) LockCursor(false);
 
+            // Güvenlik: zeminin altına düşen oyuncu kampa geri döner
+            if (transform.position.y < -30f) Teleport(new Vector3(Random.Range(-3f, 3f), 2f, Random.Range(-3f, 3f)));
+
             bool alive = stats == null || stats.IsAlive;
             var gm = GameManager.Instance;
             bool canAct = alive && (gm == null || gm.Phase.Value != DayPhase.Result);

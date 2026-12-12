@@ -9,10 +9,10 @@ namespace ForestSurvival
     public class DayNightVisual : MonoBehaviour
     {
         public Light sun;
-        public Color dayAmbient = new(0.55f, 0.6f, 0.65f);
+        public Color dayAmbient = new(0.7f, 0.74f, 0.78f);
         public Color nightAmbient = new(0.08f, 0.09f, 0.14f);
         public Color darkNightAmbient = new(0.01f, 0.01f, 0.015f);
-        public Color dayFog = new(0.62f, 0.72f, 0.7f);
+        public Color dayFog = new(0.66f, 0.79f, 0.88f);
         public Color nightFog = new(0.04f, 0.05f, 0.08f);
         public Color acidFog = new(0.18f, 0.28f, 0.08f);
 
@@ -22,9 +22,9 @@ namespace ForestSurvival
         {
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogStartDistance = 15f;
-            RenderSettings.fogEndDistance = 90f;
-            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+            RenderSettings.fogStartDistance = 45f;
+            RenderSettings.fogEndDistance = 170f;
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
         }
 
         void Update()
@@ -38,9 +38,12 @@ namespace ForestSurvival
             Color nAmb = rule != null && rule.darknessHurts ? darkNightAmbient : nightAmbient;
             Color nFog = rule != null && rule.nightAcidRain ? acidFog : nightFog;
 
-            RenderSettings.ambientLight = Color.Lerp(dayAmbient, nAmb, blend);
+            var amb = Color.Lerp(dayAmbient, nAmb, blend);
+            RenderSettings.ambientSkyColor = amb * 1.15f;
+            RenderSettings.ambientEquatorColor = amb * 0.85f;
+            RenderSettings.ambientGroundColor = amb * 0.5f;
             RenderSettings.fogColor = Color.Lerp(dayFog, nFog, blend);
-            RenderSettings.fogEndDistance = Mathf.Lerp(90f, rule != null && rule.darknessHurts ? 25f : 45f, blend);
+            RenderSettings.fogEndDistance = Mathf.Lerp(170f, rule != null && rule.darknessHurts ? 25f : 50f, blend);
 
             if (sun != null)
             {
