@@ -55,6 +55,7 @@ namespace ForestSurvival
         {
             if (!IsOwner) return;
             Prompt = "";
+            rescueVisible = false;
 
             var gm = GameManager.Instance;
             bool playing = gm != null && gm.IsPlaying;
@@ -94,16 +95,16 @@ namespace ForestSurvival
                 string goal = carrying.IsSoul ? "Kamyona götür, arkadaşın dirilsin"
                             : carrying.IsPart ? "Kamyonun yanına götür ve bırak"
                             : "Odun yığınına götür";
-                Prompt = (heavy ? "ÇOK AĞIR! Biri yardım etsin  ·  " : "") + "E: bırak  ·  Sol tık: fırlat  ·  " + goal;
-                if (GameInput.InteractDown()) { carrying.Drop(Vector3.zero); nextGrab = Time.time + 0.6f; }
+                Prompt = (heavy ? "ÇOK AĞIR! Biri yardım etsin  ·  " : "") + "Sol tık: fırlat  ·  Sağ tık: bırak  ·  " + goal;
+                if (GameInput.SecondaryDown()) { carrying.Drop(Vector3.zero); nextGrab = Time.time + 0.6f; }
                 else if (GameInput.PrimaryDown()) { carrying.Drop(controller.Cam.transform.forward); nextGrab = Time.time + 1.2f; }
                 return;
             }
             // Başkasının büyük kütüğüne yardım ediyorsa
             if (helpingLog != null)
             {
-                Prompt = "Taşımaya yardım ediyorsun  ·  yanında kal  ·  E: bırak";
-                if (GameInput.InteractDown()) { helpingLog.ReleaseRpc(); helpingLog = null; }
+                Prompt = "Taşımaya yardım ediyorsun  ·  yanında kal  ·  Sağ tık: bırak";
+                if (GameInput.SecondaryDown()) { helpingLog.ReleaseRpc(); helpingLog = null; }
                 return;
             }
 
@@ -144,19 +145,13 @@ namespace ForestSurvival
                     }
                     return;
                 }
-                int pct = Mathf.RoundToInt(held.ReleaseProgress.Value * 100f);
-                Prompt = held.Hold.Value switch
+                RescueGame(held, held.Hold.Value switch
                 {
-                    Restraint.Trapped => $"E (basılı): Kapanı aç — iki kişiyle çok daha hızlı  ({pct}%, {held.Rescuers.Value} kişi)",
-                    Restraint.Hanging => $"E (basılı): İpi kes  ({pct}%)",
-                    Restraint.InPit => $"E (basılı): Yukarı çek  ({pct}%)",
-                    _ => $"E (basılı): Kozayı yırt  ({pct}%)  ·  {Mathf.CeilToInt(held.HoldTimeLeft.Value)} sn kaldı"
-                };
-                if (GameInput.InteractHeld() && Time.time >= nextRescueTick)
-                {
-                    nextRescueTick = Time.time + 0.1f;
-                    RescueTickRpc(held.NetworkObject);
-                }
+                    Restraint.Trapped => "KAPANI AÇ",
+                    Restraint.Hanging => "İPİ KES",
+                    Restraint.InPit => "YUKARI ÇEK",
+                    _ => $"KOZAYI YIRT  ·  {Mathf.CeilToInt(held.HoldTimeLeft.Value)} sn"
+                });
                 return;
             }
 
@@ -178,18 +173,7 @@ namespace ForestSurvival
             var other = hit.collider.GetComponentInParent<PlayerStats>();
             if (other != null && other != stats && other.State.Value == PlayerState.Downed)
             {
-                float need = stats.Role.Value == PlayerRole.Doktor ? doctorReviveSeconds : reviveSeconds;
-                Prompt = $"{other.DisplayName} yerde — kaldırmak için E basılı tut";
-                if (GameInput.InteractHeld())
-                {
-                    ReviveProgress += Time.deltaTime / need;
-                    if (ReviveProgress >= 1f)
-                    {
-                        ReviveProgress = 0f;
-                        ReviveRpc(other.NetworkObject);
-                    }
-                }
-                else ReviveProgress = 0f;
+                RescueGame(other, $"{other.DisplayName.ToUpper()} YERDE — KALDIR");
                 return;
             }
             ReviveProgress = 0f;
@@ -200,15 +184,15 @@ namespace ForestSurvival
             {
                 if (!log.IsCarried)
                 {
-                    Prompt = log.IsSoul ? "E: Ruhu al (kamyona götür, arkadaşın dirilsin)"
-                           : log.IsPart ? (log.IsBig ? $"E: {log.partName} kaldır (çok ağır, iki kişiyle taşıyın)" : $"E: {log.partName} al")
-                           : log.IsBig ? "E: Büyük kütüğü kaldır (tek başına çok ağır)" : "E: Kütüğü al";
-                    if (GameInput.InteractDown() && Time.time >= nextGrab) log.GrabRpc();
+                    Prompt = log.IsSoul ? "Sol tık: Ruhu al (kamyona götür, arkadaşın dirilsin)"
+                           : log.IsPart ? (log.IsBig ? $"Sol tık: {log.partName} kaldır (çok ağır, iki kişiyle taşıyın)" : $"Sol tık: {log.partName} al")
+                           : log.IsBig ? "Sol tık: Büyük kütüğü kaldır (tek başına çok ağır)" : "Sol tık: Kütüğü al";
+                    if (GameInput.PrimaryDown() && Time.time >= nextGrab) { log.GrabRpc(); nextGrab = Time.time + 0.4f; }
                 }
                 else if (log.IsBig && !log.CarriedByLocal)
                 {
-                    Prompt = "E: Taşımaya yardım et";
-                    if (GameInput.InteractDown()) { log.GrabRpc(); helpingLog = log; }
+                    Prompt = "Sol tık: Taşımaya yardım et";
+                    if (GameInput.PrimaryDown()) { log.GrabRpc(); helpingLog = log; }
                 }
                 return;
             }
@@ -217,8 +201,8 @@ namespace ForestSurvival
             var site = hit.collider.GetComponentInParent<Structure>();
             if (site != null && !site.IsComplete)
             {
-                Prompt = $"E (basılı): {Names.Of(site.type)} inşa et  ({site.Work.Value}/{site.workRequired})";
-                if (GameInput.InteractHeld() && Time.time >= nextGather)
+                Prompt = $"Sol tık (basılı): {Names.Of(site.type)} inşa et  ({site.Work.Value}/{site.workRequired})";
+                if (GameInput.PrimaryHeld() && Time.time >= nextGather)
                 {
                     nextGather = Time.time + buildCooldown;
                     controller.MakeNoise(0.6f, 0.5f);
@@ -236,8 +220,8 @@ namespace ForestSurvival
                 Prompt = node.yields == ResourceType.Wood
                     ? $"Sol tık (basılı): Ağacı kes ({node.Remaining.Value} vuruş)  ·  dikkat, devrilince ezer!"
                     : swing ? $"Sol tık (basılı): {Names.Of(node.yields)} kır ({node.Remaining.Value})"
-                    : $"E: {Names.Of(node.yields)} topla ({node.Remaining.Value})";
-                if ((swing ? GameInput.PrimaryHeld() : GameInput.InteractHeld()) && Time.time >= nextGather)
+                    : $"Sol tık (basılı): {Names.Of(node.yields)} topla ({node.Remaining.Value})";
+                if (GameInput.PrimaryHeld() && Time.time >= nextGather)
                 {
                     nextGather = Time.time + gatherCooldown;
                     controller.MakeNoise(node.gatherNoise, 0.6f);
@@ -250,15 +234,15 @@ namespace ForestSurvival
             var purifier = hit.collider.GetComponentInParent<WaterPurifier>();
             if (purifier != null && purifier.Ready)
             {
-                Prompt = $"E: Arıtılmış suyu al ({purifier.Stored.Value})";
-                if (GameInput.InteractDown()) CollectPurifierRpc(purifier.NetworkObject);
+                Prompt = $"Sol tık: Arıtılmış suyu al ({purifier.Stored.Value})";
+                if (GameInput.PrimaryDown()) CollectPurifierRpc(purifier.NetworkObject);
                 return;
             }
 
             if (hit.collider.GetComponentInParent<WaterSource>() != null)
             {
-                Prompt = "E: Su doldur";
-                if (GameInput.InteractDown()) CollectWaterRpc();
+                Prompt = "Sol tık: Su doldur";
+                if (GameInput.PrimaryDown()) CollectWaterRpc();
             }
         }
 
@@ -270,13 +254,13 @@ namespace ForestSurvival
             {
                 case Restraint.Trapped:
                     // Kendi kendine kurtulma: TrapMinigame (ibre kırmızıdayken E)
-                    Prompt = $"KAPANDASIN!  Arkadaşların E ile açabilir ({Mathf.RoundToInt(stats.ReleaseProgress.Value * 100f)}%)";
+                    Prompt = $"KAPANDASIN!  Arkadaşların açabilir ({Mathf.RoundToInt(stats.ReleaseProgress.Value * 100f)}%)";
                     break;
                 case Restraint.Carried:
                     Prompt = controller.Stamina >= 4f
-                        ? "TAŞINIYORSUN!  Space / E / Sol tık'a hızlı bas: ÇIRPIN! (dayanıklılık harcar)"
+                        ? "TAŞINIYORSUN!  Space / Sol tık'a hızlı bas: ÇIRPIN! (dayanıklılık harcar)"
                         : "TAŞINIYORSUN!  Gücün kalmadı, biraz bekle...";
-                    if ((GameInput.JumpDown() || GameInput.InteractDown() || GameInput.PrimaryDown()) && Time.time >= nextStruggle)
+                    if ((GameInput.JumpDown() || GameInput.PrimaryDown()) && Time.time >= nextStruggle)
                     {
                         nextStruggle = Time.time + 0.07f;
                         float strength = controller.Stamina / controller.maxStamina;
@@ -288,11 +272,11 @@ namespace ForestSurvival
                     }
                     break;
                 case Restraint.Hanging:
-                    Prompt = $"BAŞ AŞAĞI ASILDIN!  Arkadaşın E ile ipi kesmeli · ip {Mathf.CeilToInt(stats.HoldTimeLeft.Value)} sn sonra kopar";
+                    Prompt = $"BAŞ AŞAĞI ASILDIN!  Arkadaşın gelip ipi kesmeli · ip {Mathf.CeilToInt(stats.HoldTimeLeft.Value)} sn sonra kopar";
                     break;
                 case Restraint.InPit:
                     Prompt = controller.Stamina >= 8f
-                        ? $"ÇUKURDASIN!  Space'e bas: tırman ({Mathf.RoundToInt(stats.ReleaseProgress.Value * 100f)}%) · arkadaşın E ile çekebilir"
+                        ? $"ÇUKURDASIN!  Space'e bas: tırman ({Mathf.RoundToInt(stats.ReleaseProgress.Value * 100f)}%) · arkadaşın seni çekebilir"
                         : "ÇUKURDASIN!  Gücün kalmadı, biraz soluklan...";
                     if (GameInput.JumpDown() && Time.time >= nextStruggle)
                     {
@@ -302,9 +286,105 @@ namespace ForestSurvival
                     }
                     break;
                 case Restraint.Cocooned:
-                    Prompt = $"KOZADASIN!  {Mathf.CeilToInt(stats.HoldTimeLeft.Value)} sn  ·  Arkadaşların ine gelip E ile yırtmalı";
+                    Prompt = $"KOZADASIN!  {Mathf.CeilToInt(stats.HoldTimeLeft.Value)} sn  ·  Arkadaşların ine gelip yırtmalı";
                     break;
             }
+        }
+
+        // ---------- Kurtarma mini oyunu (tek atış) ----------
+
+        const float RescueZone = 0.1f;      // kırmızı bölge genişliği (çubuğun %10'u)
+        const float RescueSpeed = 1.8f;     // ibre hızı (çubuk/sn)
+        const float RescueMissWait = 0.8f;  // ıskadan sonra bekleme
+        PlayerStats rescueTarget;
+        bool rescueVisible;
+        float rNeedle, rDir = 1f, rZone, rLockUntil, rFlash, rSentAt;
+        bool rFlashGood;
+        string rTitle = "";
+        Font rFont;
+
+        void RescueGame(PlayerStats target, string title)
+        {
+            rescueVisible = true;
+            rTitle = title;
+            if (target != rescueTarget)
+            {
+                rescueTarget = target;
+                rNeedle = 0f; rDir = 1f; rLockUntil = 0f; rSentAt = -10f;
+                rZone = Random.Range(0.3f, 0.9f);
+            }
+            rNeedle += rDir * RescueSpeed * Time.deltaTime;
+            if (rNeedle > 1f) { rNeedle = 1f; rDir = -1f; }
+            if (rNeedle < 0f) { rNeedle = 0f; rDir = 1f; }
+
+            if (Time.time < rLockUntil) { Prompt = "Iskaladın! Bir saniye..."; return; }
+            Prompt = $"{title}: ibre kırmızıdayken SOL TIK";
+            if (!GameInput.PrimaryDown() || Time.time - rSentAt < 0.6f) return;
+
+            bool ok = Mathf.Abs(rNeedle - rZone) <= RescueZone / 2f + 0.012f;
+            rFlash = Time.time; rFlashGood = ok;
+            if (ok)
+            {
+                rSentAt = Time.time;
+                HelperRescueRpc(target.NetworkObject);
+                GameAudio.Play("click", null, 1f);
+                if (tool != null) tool.Swing();
+            }
+            else
+            {
+                rLockUntil = Time.time + RescueMissWait;
+                rZone = Random.Range(0.3f, 0.9f);
+                GameAudio.Play("fail", null, 0.6f);
+                controller.AddShake(0.15f);
+            }
+        }
+
+        void OnGUI()
+        {
+            if (!IsOwner || !rescueVisible || rescueTarget == null || Event.current.type != EventType.Repaint) return;
+            if (rFont == null) rFont = Resources.Load<Font>("Fonts/BarlowCondensed-Bold");
+            var white = Texture2D.whiteTexture;
+            float W = Screen.width, H = Screen.height, s = H / 1080f;
+            float bw = 440 * s, bh = 28 * s;
+            var bar = new Rect(W / 2 - bw / 2, H * 0.62f, bw, bh);
+            bool locked = Time.time < rLockUntil;
+
+            GUI.color = new Color(0, 0, 0, 0.6f);
+            GUI.DrawTexture(new Rect(bar.x - 6 * s, bar.y - 40 * s, bar.width + 12 * s, bar.height + 48 * s), white);
+            GUI.color = locked ? new Color(0.18f, 0.18f, 0.2f, 1f) : new Color(0.27f, 0.27f, 0.3f, 1f);
+            GUI.DrawTexture(bar, white);
+            GUI.color = locked ? new Color(0.4f, 0.12f, 0.1f, 1f) : new Color(0.9f, 0.15f, 0.12f, 1f);
+            GUI.DrawTexture(new Rect(bar.x + (rZone - RescueZone / 2f) * bw, bar.y, RescueZone * bw, bh), white);
+            GUI.color = locked ? new Color(1, 1, 1, 0.35f) : Color.white;
+            GUI.DrawTexture(new Rect(bar.x + rNeedle * bw - 3 * s, bar.y - 5 * s, 6 * s, bh + 10 * s), white);
+            if (Time.time - rFlash < 0.25f)
+            {
+                GUI.color = rFlashGood ? new Color(0.3f, 1f, 0.4f, 0.5f) : new Color(1f, 0.2f, 0.2f, 0.5f);
+                GUI.DrawTexture(bar, white);
+            }
+            // ıska bekleme çubuğu
+            if (locked)
+            {
+                float left = (rLockUntil - Time.time) / RescueMissWait;
+                GUI.color = new Color(1f, 0.4f, 0.3f, 0.9f);
+                GUI.DrawTexture(new Rect(bar.x, bar.y + bh + 3 * s, bw * left, 4 * s), white);
+            }
+            GUI.color = Color.white;
+            var st = new GUIStyle { font = rFont, fontSize = Mathf.RoundToInt(24 * s), alignment = TextAnchor.MiddleCenter };
+            st.normal.textColor = new Color(1f, 0.85f, 0.5f);
+            GUI.Label(new Rect(bar.x, bar.y - 38 * s, bw, 34 * s), rTitle, st);
+        }
+
+        [Rpc(SendTo.Server)]
+        void HelperRescueRpc(NetworkObjectReference targetRef, RpcParams p = default)
+        {
+            if (!targetRef.TryGet(out var no)) return;
+            var target = no.GetComponent<PlayerStats>();
+            if (target == null || target == stats || !stats.IsAlive || stats.Hold.Value != Restraint.None) return;
+            if (Vector3.Distance(transform.position, target.transform.position) > reach + 2f) return;
+            bool wasDowned = target.State.Value == PlayerState.Downed && target.Hold.Value == Restraint.None;
+            if (target.ServerHelperRescue(p.Receive.SenderClientId) && wasDowned)
+                target.ToastFromServer($"{stats.DisplayName} seni ayağa kaldırdı.");
         }
 
         [Rpc(SendTo.Server)]
@@ -392,7 +472,7 @@ namespace ForestSurvival
 
             bool afford = TeamInventory.Instance != null && TeamInventory.Instance.Has(wood, stone);
             Prompt = $"{Names.Of(t)} — {wood} odun{(stone > 0 ? $", {stone} taş" : "")}" +
-                     (afford ? " | Sol tık: kur, R: döndür, Q: iptal" : " | Yetersiz kaynak, Q: iptal");
+                     (afford ? " | Sol tık: kur, R: döndür, Sağ tık: iptal" : " | Yetersiz kaynak, Sağ tık: iptal");
 
             if (ghostValid && afford && GameInput.PrimaryDown())
                 BuildRpc(t, ghostPos, buildYaw);

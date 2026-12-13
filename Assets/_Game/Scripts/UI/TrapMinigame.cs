@@ -3,7 +3,7 @@ using UnityEngine;
 namespace ForestSurvival
 {
     /// <summary>
-    /// Kapana yakalanınca kendi başına kurtulma: gidip gelen ibre kırmızı bölgedeyken E'ye bas.
+    /// Kapana yakalanınca kendi başına kurtulma: gidip gelen ibre kırmızı bölgedeyken sol tıkla.
     /// 3 isabet = kapan açılır. Iska: 5 can + çığlık (canavarlar duyar). Her isabette ibre hızlanır, bölge daralır.
     /// Arkadaşlar yine E basılı tutarak çok daha hızlı açabilir.
     /// </summary>
@@ -60,7 +60,7 @@ namespace ForestSurvival
             if (needle > 1f) { needle = 1f; dir = -1f; }
             if (needle < 0f) { needle = 0f; dir = 1f; }
 
-            if (GameInput.InteractDown() && Time.time - flashTime > 0.3f)
+            if (GameInput.PrimaryDown() && Time.time - flashTime > 0.3f)
             {
                 bool ok = Mathf.Abs(needle - zoneCenter) <= zoneWidth / 2f;
                 me.SkillCheckRpc(ok);
@@ -113,7 +113,7 @@ namespace ForestSurvival
             GUI.color = Color.white;
             var st = new GUIStyle { font = font, fontSize = Mathf.RoundToInt(24 * s), alignment = TextAnchor.MiddleCenter };
             st.normal.textColor = new Color(1f, 0.85f, 0.5f);
-            GUI.Label(new Rect(bar.x, bar.y - 42 * s, bw, 36 * s), "KAPANI ZORLA: ibre kırmızıdayken E  ·  ıska = can + gürültü", st);
+            GUI.Label(new Rect(bar.x, bar.y - 42 * s, bw, 36 * s), "KAPANI ZORLA: ibre kırmızıdayken SOL TIK  ·  ıska = can + gürültü", st);
         }
     }
 }

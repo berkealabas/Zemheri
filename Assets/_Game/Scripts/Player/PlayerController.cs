@@ -137,13 +137,29 @@ namespace ForestSurvival
                 var lp = playerCamera.transform.localPosition;
                 var holdNow = stats != null ? stats.Hold.Value : Restraint.None;
                 float eye = holdNow == Restraint.Carried ? 1.1f : holdNow == Restraint.Cocooned ? 1.5f : !alive ? 0.4f : (IsCrouching ? 1.0f : 1.6f);
-                lp.y = Mathf.Lerp(lp.y, eye - landingDip, Time.deltaTime * 10f);
+                lp.y = Mathf.Lerp(lp.y, eye - landingDip - Mathf.Abs(lean) * 0.08f, Time.deltaTime * 10f);
                 landingDip = Mathf.MoveTowards(landingDip, 0f, Time.deltaTime * 1.5f);
-                lp.x = 0f;
+                // Q / E: yandan bak (gövde yerinde kalır, kafa yana kayar ve hafif yatar)
+                bool canLean = alive && holdNow == Restraint.None && CursorLocked;
+                float leanTarget = canLean ? GameInput.Lean() : 0f;
+                if (leanTarget != 0f)
+                {
+                    // Ağaç / kaya varsa kafayı içine sokma
+                    var head = transform.position + Vector3.up * eye;
+                    var side = transform.right * Mathf.Sign(leanTarget);
+                    if (Physics.SphereCast(head, 0.18f, side, out var lh, leanDistance + 0.1f, ~0, QueryTriggerInteraction.Ignore)
+                        && lh.collider.GetComponentInParent<PlayerController>() != this)
+                        leanTarget *= Mathf.Clamp01((lh.distance - 0.05f) / leanDistance);
+                }
+                lean = Mathf.MoveTowards(lean, leanTarget, Time.deltaTime * 5f);
+                float leanE = Mathf.Sign(lean) * Ease.OutCubic(Mathf.Abs(lean));
+                lp.x = leanE * leanDistance;
+                if (Mathf.Abs(leanE) > 0.001f && !hanging)
+                    playerCamera.transform.localRotation = playerCamera.transform.localRotation * Quaternion.Euler(0f, 0f, -leanE * 14f);
                 if (shake > 0.001f)
                 {
                     float tt = Time.time * 35f;
-                    lp.x = (Mathf.PerlinNoise(tt, 0f) - 0.5f) * shake * 0.5f;
+                    lp.x += (Mathf.PerlinNoise(tt, 0f) - 0.5f) * shake * 0.5f;
                     lp.y += (Mathf.PerlinNoise(0f, tt) - 0.5f) * shake * 0.5f;
                     playerCamera.transform.localRotation *= Quaternion.Euler((Mathf.PerlinNoise(tt, 7f) - 0.5f) * shake * 6f, 0f, (Mathf.PerlinNoise(3f, tt) - 0.5f) * shake * 4f);
                     shake = Mathf.MoveTowards(shake, 0f, Time.deltaTime * 2.5f);
@@ -297,6 +313,10 @@ namespace ForestSurvival
 
         float underSince = -1f;
         float lookBack;
+        float lean;
+        public float leanDistance = 0.6f;
+        /// <summary>-1 sola, 1 sağa yan bakış.</summary>
+        public float Lean => lean;
 
         /// <summary>Çukur dışında zeminin belirgin altına inen oyuncuyu (delikten kaçma vb.) güvenli yere çıkarır.</summary>
         void UnderGroundSafety()

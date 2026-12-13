@@ -258,7 +258,7 @@ namespace ForestSurvival
                 else if (stats.Hold.Value == Restraint.Carried)
                 {
                     GUI.Label(new Rect(0, H / 2 - 60, W, 120),
-                        stats.IsAlive ? "TAŞINIYORSUN!\nSpace / E / Sol tık'a hızlı bas, çırpın! Arkadaşların ona 3 kez vurmalı."
+                        stats.IsAlive ? "TAŞINIYORSUN!\nSpace / Sol tık'a hızlı bas, çırpın! Arkadaşların ona 3 kez vurmalı."
                                       : "TAŞINIYORSUN!\nArkadaşların Taşıyıcı'ya 3 kez vurup seni düşürmeli.", title);
                 }
                 else if (stats.Hold.Value == Restraint.Cocooned)
@@ -339,8 +339,8 @@ namespace ForestSurvival
             {
                 Fill(new Rect(10, 188, 400, 250), Panel);
                 GUI.Label(new Rect(20, 194, 380, 240), gm.IsRun
-                    ? "WASD: yürü, Shift: koş (GÜRÜLTÜ!)\nCtrl/C: eğil: sessiz, kapanları uzaktan görürsün\nBoşluk: zıpla\nE: al / bırak · E basılı: arkadaşı kurtar\nSol tık: ağaç kes / fırlat / canavara vur\nV / orta tuş (basılı): arkana bak\nAğaç ve kaya arkası sesini boğar\nEsc: imleç · H: bu yardımı gizle"
-                    : "WASD: yürü, Shift: koş\nBoşluk: zıpla, Ctrl/C: çömel (sessiz)\nE (basılı): topla / kaldır / su doldur\nF: su iç, G: yemek ye\n1: Çatı, 2: Meşale, 3: Su Arıtıcı\nR: döndür, Q: inşayı iptal\nEsc: imleci serbest bırak\nH: bu yardımı gizle" +
+                    ? "WASD: yürü, Shift: koş (GÜRÜLTÜ!)\nCtrl/C: eğil: sessiz, kapanları uzaktan görürsün\nBoşluk: zıpla\nSol tık: al · vur · ağaç kes · fırlat\nSağ tık: elindekini bırak\nArkadaşı kurtar: ibre kırmızıdayken sol tık\nQ / E (basılı): yandan bak\nV / orta tuş (basılı): arkana bak\nAğaç ve kaya arkası sesini boğar\nEsc: imleç · H: bu yardımı gizle"
+                    : "WASD: yürü, Shift: koş\nBoşluk: zıpla, Ctrl/C: çömel (sessiz)\nSol tık: topla / kaldır / su doldur\nF: su iç, G: yemek ye\n1: Çatı, 2: Meşale, 3: Su Arıtıcı\nR: döndür, Sağ tık: inşayı iptal\nEsc: imleci serbest bırak\nH: bu yardımı gizle" +
                     (nm.IsServer ? "\nF8 (host): evreyi atla (test)" : ""), small);
             }
             else GUI.Label(new Rect(14, 186, 300, 24), "H: kontroller", small);

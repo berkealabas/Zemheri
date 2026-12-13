@@ -751,7 +751,7 @@ namespace ForestSurvival
 
         public void AnnounceDowned(string playerName)
         {
-            if (IsServer) AnnounceRpc($"{playerName} yere düştü! 60 saniye içinde kaldırın (E basılı tut).");
+            if (IsServer) AnnounceRpc($"{playerName} yere düştü! 60 saniye içinde kaldırın (ibre kırmızıdayken sol tık).");
         }
 
         public Vector3 SpawnPointFor(int index)

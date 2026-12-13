@@ -28,8 +28,11 @@ namespace ForestSurvival
         public static bool EatDown() => K != null && K.gKey.wasPressedThisFrame;
         public static bool PrimaryDown() => M != null && M.leftButton.wasPressedThisFrame;
         public static bool PrimaryHeld() => M != null && M.leftButton.isPressed;
+        public static bool SecondaryDown() => M != null && M.rightButton.wasPressedThisFrame;
+        /// <summary>Yandan bakma: Q sola, E sağa (basılıyken). -1..1</summary>
+        public static float Lean() => K == null ? 0f : (K.eKey.isPressed ? 1f : 0f) - (K.qKey.isPressed ? 1f : 0f);
         public static bool CancelDown() => K != null && (K.escapeKey.wasPressedThisFrame);
-        public static bool BuildCancelDown() => K != null && (K.qKey.wasPressedThisFrame || K.digit0Key.wasPressedThisFrame);
+        public static bool BuildCancelDown() => K != null && (K.digit0Key.wasPressedThisFrame || (M != null && M.rightButton.wasPressedThisFrame));
         public static bool RotateDown() => K != null && K.rKey.wasPressedThisFrame;
         public static bool DebugSkipDown() => K != null && K.f8Key.wasPressedThisFrame;
         public static bool JumpDown() => K != null && K.spaceKey.wasPressedThisFrame;
@@ -55,8 +58,10 @@ namespace ForestSurvival
         public static bool EatDown() => Input.GetKeyDown(KeyCode.G);
         public static bool PrimaryDown() => Input.GetMouseButtonDown(0);
         public static bool PrimaryHeld() => Input.GetMouseButton(0);
+        public static bool SecondaryDown() => Input.GetMouseButtonDown(1);
+        public static float Lean() => (Input.GetKey(KeyCode.E) ? 1f : 0f) - (Input.GetKey(KeyCode.Q) ? 1f : 0f);
         public static bool CancelDown() => Input.GetKeyDown(KeyCode.Escape);
-        public static bool BuildCancelDown() => Input.GetKeyDown(KeyCode.Q) || Input.GetKeyDown(KeyCode.Alpha0);
+        public static bool BuildCancelDown() => Input.GetKeyDown(KeyCode.Alpha0) || Input.GetMouseButtonDown(1);
         public static bool RotateDown() => Input.GetKeyDown(KeyCode.R);
         public static bool DebugSkipDown() => Input.GetKeyDown(KeyCode.F8);
         public static bool JumpDown() => Input.GetKeyDown(KeyCode.Space);

@@ -228,6 +228,18 @@ namespace ForestSurvival
 
         ulong lastRescuer = ulong.MaxValue;
 
+        /// <summary>Sunucu: bir arkadaş kurtarma mini oyununu tutturdu. Tek isabet yeter.</summary>
+        public bool ServerHelperRescue(ulong helper)
+        {
+            if (!IsServer || helper == OwnerClientId) return false;
+            if (State.Value == PlayerState.Downed && Hold.Value == Restraint.None) return Revive();
+            if (Hold.Value == Restraint.None || Hold.Value == Restraint.Carried) return false;
+            rescuerTick[helper] = Time.time;
+            lastRescuer = helper;
+            ServerFree();
+            return true;
+        }
+
         public void ServerHang(BearTrap trap)
         {
             if (!IsServer) return;
@@ -240,7 +252,7 @@ namespace ForestSurvival
             screamTimer = 0.3f;
             GameManager.Instance?.ReportStat("trap");
             TeleportOwnerRpc(trap.HangPoint - Vector3.up * 1.0f);
-            ToastFromServer("İP TUZAĞI! Baş aşağı asıldın. Arkadaşın E ile ipi kesmeli, yoksa ip kopunca düşersin.");
+            ToastFromServer("İP TUZAĞI! Baş aşağı asıldın. Arkadaşın gelip ipi kesmeli, yoksa ip kopunca düşersin.");
         }
 
         public void ServerPit(BearTrap trap)
@@ -253,7 +265,7 @@ namespace ForestSurvival
             rescuerTick.Clear();
             GameManager.Instance?.ReportStat("trap");
             TeleportOwnerRpc(trap.PitBottom + Vector3.up * 0.05f);
-            ToastFromServer("ÇUKURA DÜŞTÜN! Space'e bas: tırman (dayanıklılık harcar). Arkadaşın E ile çekebilir.");
+            ToastFromServer("ÇUKURA DÜŞTÜN! Space'e bas: tırman (dayanıklılık harcar). Arkadaşın seni çekebilir.");
         }
 
         /// <summary>Sahip: çukurda tırmanma hamlesi. strength = dayanıklılık oranı (0..1).</summary>
@@ -276,7 +288,7 @@ namespace ForestSurvival
             ReleaseProgress.Value = 0f;
             rescuerTick.Clear();
             screamTimer = 0.2f;
-            ToastFromServer("KAPANA YAKALANDIN! Arkadaşların E ile açmalı. Bağırışın canavarları çekiyor!");
+            ToastFromServer("KAPANA YAKALANDIN! Arkadaşların açabilir. Bağırışın canavarları çekiyor!");
         }
 
         public void ServerCarry(Carrier carrier)
@@ -288,7 +300,7 @@ namespace ForestSurvival
             HoldObject.Value = carrier.NetworkObjectId;
             ReleaseProgress.Value = 0f;
             rescuerTick.Clear();
-            ToastFromServer("Taşıyıcı seni kaptı! Space/E/tıklamaya hızlı bas, çırpın!");
+            ToastFromServer("Taşıyıcı seni kaptı! Space / sol tıka hızlı bas, çırpın!");
         }
 
         public void ServerDropFromCarrier(Vector3 at)
