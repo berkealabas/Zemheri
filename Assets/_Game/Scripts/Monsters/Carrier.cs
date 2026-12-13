@@ -6,24 +6,24 @@ namespace ForestSurvival
     /// <summary>
     /// TAŞIYICI: öldürmez, kaçırır. Ormanda dolaşır; bir oyuncuyu GÖRÜNCE (görüş açısı + arada ağaç yoksa)
     /// kükreyip üstüne koşar. Yakalarsa sırtına atar ve yavaşça inine götürür; inde oyuncu kozaya sarılır.
-    /// Koşarak (koşu ondan hızlı) ya da ağaç arkasına saklanarak kaçılır; eğilen oyuncuyu daha yakından görür.
+    /// Yürüyüşten biraz, koşudan çok yavaş: koşarak ya da ağaç arkasına saklanarak kaçılır; eğilen oyuncuyu daha yakından görür.
     /// Sırttaki oyuncu dayanıklılığıyla çırpınıp kurtulabilir; arkadaşlar 2 vuruşta düşürür.
     /// Yere düşmüş, asılı ya da çukurdaki oyuncuyla uğraşmaz.
     /// </summary>
     public class Carrier : Monster
     {
         public float roamSpeed = 2.6f;
-        public float chaseSpeed = 6.2f;
+        public float chaseSpeed = 4.8f;
         public float carrySpeed = 1.6f;
         public int hitsToDrop = 2;
         public float stunSeconds = 8f;
         public float roamRadius = 85f;
-        [Tooltip("Görüş mesafesi (eğilen oyuncu için yarısı)")] public float sightRange = 26f;
+        [Tooltip("Görüş mesafesi (eğilen oyuncu için yarısı)")] public float sightRange = 22f;
         [Tooltip("Görüş konisinin yarı açısı")] public float sightAngle = 65f;
         [Tooltip("Bu yakındakini her yönde fark eder")] public float closeSense = 5f;
         public float grabRange = 1.5f;
-        [Tooltip("Gördükten sonra kükreyip duraksadığı süre (kaçma fırsatı)")] public float spotPause = 0.6f;
-        [Tooltip("Gözden kaybedince peşinden gitmeyi bırakmadan önce")] public float loseAfter = 3f;
+        [Tooltip("Gördükten sonra kükreyip duraksadığı süre (kaçma fırsatı)")] public float spotPause = 1.3f;
+        [Tooltip("Gözden kaybedince peşinden gitmeyi bırakmadan önce")] public float loseAfter = 2f;
         [Tooltip("Çırpınma bu değere ulaşınca sırttaki oyuncu kurtulur")] public float escapeAt = 14f;
 
         public NetworkVariable<ulong> CarryingClient = new(ulong.MaxValue);

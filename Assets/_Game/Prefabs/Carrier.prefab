@@ -136,17 +136,17 @@ MonoBehaviour:
       MaxSecondsBetweenUpdates: 0
     m_InternalValue: 0
   roamSpeed: 2.6
-  chaseSpeed: 6.2
+  chaseSpeed: 4.8
   carrySpeed: 1.6
   hitsToDrop: 2
   stunSeconds: 8
   roamRadius: 85
-  sightRange: 26
+  sightRange: 22
   sightAngle: 65
   closeSense: 5
   grabRange: 1.5
-  spotPause: 0.6
-  loseAfter: 3
+  spotPause: 1.3
+  loseAfter: 2
   escapeAt: 14
   CarryingClient:
     UpdateTraits:

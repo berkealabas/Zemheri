@@ -339,7 +339,7 @@ namespace ForestSurvival
             {
                 Fill(new Rect(10, 188, 400, 250), Panel);
                 GUI.Label(new Rect(20, 194, 380, 240), gm.IsRun
-                    ? "WASD: yürü, Shift: koş (GÜRÜLTÜ!)\nCtrl/C: eğil: sessiz, kapanları uzaktan görürsün\nBoşluk: zıpla\nE: al / bırak · E basılı: arkadaşı kurtar\nSol tık: fırlat / canavara vur\nAğaç ve kaya arkası sesini boğar\nEsc: imleç · H: bu yardımı gizle"
+                    ? "WASD: yürü, Shift: koş (GÜRÜLTÜ!)\nCtrl/C: eğil: sessiz, kapanları uzaktan görürsün\nBoşluk: zıpla\nE: al / bırak · E basılı: arkadaşı kurtar\nSol tık: fırlat / canavara vur\nV / orta tuş (basılı): arkana bak\nAğaç ve kaya arkası sesini boğar\nEsc: imleç · H: bu yardımı gizle"
                     : "WASD: yürü, Shift: koş\nBoşluk: zıpla, Ctrl/C: çömel (sessiz)\nE (basılı): topla / kaldır / su doldur\nF: su iç, G: yemek ye\n1: Çatı, 2: Meşale, 3: Su Arıtıcı\nR: döndür, Q: inşayı iptal\nEsc: imleci serbest bırak\nH: bu yardımı gizle" +
                     (nm.IsServer ? "\nF8 (host): evreyi atla (test)" : ""), small);
             }
@@ -414,7 +414,7 @@ namespace ForestSurvival
             float nameT = Ease.OutBack(Mathf.Clamp01((t - 0.25f) / 0.5f));
             GUI.Label(new Rect(0, cy - 70 + (1f - nameT) * 30f, W, 90), rule.title.ToUpper(), name);
 
-            Fill(new Rect(W / 2 - 220 * nameT, cy + 30, 440 * nameT, 3), Accent);
+            Fill(new Rect(W / 2 - 220 * nameT, cy + 30, 440 * nameT, 3), new Color(Accent.r, Accent.g, Accent.b, Accent.a * a)); // diğerleriyle birlikte solsun
 
             var desc = new GUIStyle(normal) { fontSize = 28, alignment = TextAnchor.MiddleCenter };
             GUI.Label(new Rect(W / 2 - 500, cy + 45, 1000, 80), rule.description, desc);

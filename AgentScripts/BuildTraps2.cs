@@ -53,8 +53,8 @@ public static class BuildTraps2
         var carrierPath = "Assets/_Game/Prefabs/Carrier.prefab";
         var croot = PrefabUtility.LoadPrefabContents(carrierPath);
         var c = croot.GetComponent<Carrier>();
-        c.roamSpeed = 2.6f; c.chaseSpeed = 6.2f; c.carrySpeed = 1.6f; c.hitsToDrop = 2; c.stunSeconds = 8f;
-        c.sightRange = 26f; c.sightAngle = 65f; c.closeSense = 5f; c.spotPause = 0.6f; c.loseAfter = 3f; c.escapeAt = 14f;
+        c.roamSpeed = 2.6f; c.chaseSpeed = 4.8f; c.carrySpeed = 1.6f; c.hitsToDrop = 2; c.stunSeconds = 8f;
+        c.sightRange = 22f; c.sightAngle = 65f; c.closeSense = 5f; c.spotPause = 1.3f; c.loseAfter = 2f; c.escapeAt = 14f;
         PrefabUtility.SaveAsPrefabAsset(croot, carrierPath);
         PrefabUtility.UnloadPrefabContents(croot);
 

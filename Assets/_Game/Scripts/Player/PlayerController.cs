@@ -127,10 +127,13 @@ namespace ForestSurvival
             if (playerCamera != null)
             {
                 bool hanging = stats != null && stats.Hold.Value == Restraint.Hanging;
+                // V / orta tuş: arkaya bak (gövde yönü değişmez, koşarken arkaya bakılabilir)
+                lookBack = Mathf.MoveTowards(lookBack, GameInput.LookBackHeld() && CursorLocked ? 1f : 0f, Time.deltaTime * 7f);
+                float backYaw = Ease.OutCubic(lookBack) * 180f;
                 // Baş aşağı asılıyken dünya ters döner ve hafifçe sallanır
                 playerCamera.transform.localRotation = hanging
-                    ? Quaternion.Euler(pitch, 0f, 180f + Mathf.Sin(Time.time * 1.7f) * 8f)
-                    : Quaternion.Euler(pitch, 0f, 0f);
+                    ? Quaternion.Euler(0f, backYaw, 0f) * Quaternion.Euler(pitch, 0f, 180f + Mathf.Sin(Time.time * 1.7f) * 8f)
+                    : Quaternion.Euler(0f, backYaw, 0f) * Quaternion.Euler(pitch * (1f - lookBack * 0.6f), 0f, 0f);
                 var lp = playerCamera.transform.localPosition;
                 var holdNow = stats != null ? stats.Hold.Value : Restraint.None;
                 float eye = holdNow == Restraint.Carried ? 1.1f : holdNow == Restraint.Cocooned ? 1.5f : !alive ? 0.4f : (IsCrouching ? 1.0f : 1.6f);
@@ -293,6 +296,7 @@ namespace ForestSurvival
         }
 
         float underSince = -1f;
+        float lookBack;
 
         /// <summary>Çukur dışında zeminin belirgin altına inen oyuncuyu (delikten kaçma vb.) güvenli yere çıkarır.</summary>
         void UnderGroundSafety()
