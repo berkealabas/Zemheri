@@ -38,6 +38,15 @@ namespace ForestSurvival
         [Header("Yaratık")]
         public NetworkObject creaturePrefab;
 
+        [Header("Kaçış turu")]
+        public NetworkObject bearTrapPrefab;
+        public NetworkObject listenerPrefab;
+        public NetworkObject carrierPrefab;
+        public NetworkObject[] partPrefabs;
+        [Tooltip("Tuzak ve parçaların kampa/kamyona en az uzaklığı")] public float safeRadius = 16f;
+        public float runAreaRadius = 100f;
+        public float truckEscapeRadius = 7f;
+
         [Header("Kütükler")]
         public NetworkObject smallLogPrefab;
         public NetworkObject bigLogPrefab;
@@ -68,6 +77,10 @@ namespace ForestSurvival
 
         public DayRule CurrentRule =>
             rules != null && DayIndex.Value >= 0 && DayIndex.Value < rules.Length ? rules[DayIndex.Value] : null;
+
+        public bool IsRun => CurrentRule != null && CurrentRule.questType == QuestType.RepairTruck;
+        float DayLength => CurrentRule != null && CurrentRule.dayDurationOverride > 0f ? CurrentRule.dayDurationOverride : dayDuration;
+        float NightLength => CurrentRule != null && CurrentRule.nightDurationOverride > 0f ? CurrentRule.nightDurationOverride : nightDuration;
 
         public bool IsPlaying => Phase.Value == DayPhase.Day || Phase.Value == DayPhase.Night;
         public bool IsNight => Phase.Value == DayPhase.Night;
@@ -131,8 +144,10 @@ namespace ForestSurvival
                 i++;
             }
 
+            if (IsRun) SetupRun();
+
             Phase.Value = DayPhase.Day;
-            PhaseTimeLeft.Value = dayDuration;
+            PhaseTimeLeft.Value = DayLength;
             CampCountdown.Value = -1f;
             UpdateQuest();
 
@@ -191,12 +206,13 @@ namespace ForestSurvival
                     return;
                 }
                 Phase.Value = DayPhase.Night;
-                PhaseTimeLeft.Value = nightDuration;
+                PhaseTimeLeft.Value = NightLength;
                 AnnounceRpc("Gece başladı.");
             }
             else
             {
-                if (!done) Fail("Görev gün bitmeden tamamlanmadı.");
+                if (IsRun) Fail("Gece bitti, kamyon çalıştırılamadı. Orman sizi yuttu.");
+                else if (!done) Fail("Görev gün bitmeden tamamlanmadı.");
                 else Succeed();
             }
         }
@@ -219,13 +235,13 @@ namespace ForestSurvival
         /// <summary>Gündüz görevi bittiyse ve herkes kamp ateşinin başındaysa geri sayımla geceye geç.</summary>
         void TickCampReady(float dt)
         {
-            bool ready = Phase.Value == DayPhase.Day && IsQuestComplete() && PlayerStats.All.Count > 0;
+            bool ready = (Phase.Value == DayPhase.Day || (IsRun && Phase.Value == DayPhase.Night)) && IsQuestComplete() && PlayerStats.All.Count > 0;
             if (ready)
             {
                 foreach (var p in PlayerStats.All)
                 {
-                    var flat = p.transform.position; flat.y = 0f;
-                    if (p.State.Value != PlayerState.Alive || flat.magnitude > campRadius) { ready = false; break; }
+                    var flat = p.transform.position - EscapeCenter; flat.y = 0f;
+                    if (p.State.Value != PlayerState.Alive || p.Hold.Value != Restraint.None || flat.magnitude > EscapeRadius) { ready = false; break; }
                 }
             }
 
@@ -236,14 +252,18 @@ namespace ForestSurvival
             if (CampCountdown.Value <= 0f)
             {
                 CampCountdown.Value = -1f;
-                PhaseTimeLeft.Value = 0.01f;
+                if (IsRun) Succeed("Kamyonu çalıştırıp ormandan kaçtınız!");
+                else PhaseTimeLeft.Value = 0.01f;
             }
         }
 
-        void Succeed()
+        public Vector3 EscapeCenter => IsRun && Truck.Instance != null ? Truck.Instance.transform.position : Vector3.zero;
+        float EscapeRadius => IsRun ? truckEscapeRadius : campRadius;
+
+        void Succeed(string reason = "Gün başarıyla tamamlandı!")
         {
             LastResultSuccess.Value = true;
-            LastResultReason.Value = "Gün başarıyla tamamlandı!";
+            LastResultReason.Value = reason;
             Phase.Value = DayPhase.Result;
             PhaseTimeLeft.Value = resultDuration;
             DespawnCreatures();
@@ -270,7 +290,7 @@ namespace ForestSurvival
             {
                 Phase.Value = DayPhase.Victory;
                 PhaseTimeLeft.Value = 0;
-                AnnounceRpc("Helikopter geldi! Hepiniz kurtuldunuz.");
+                AnnounceRpc(IsRun ? "Ormandan kaçtınız!" : "Helikopter geldi! Hepiniz kurtuldunuz.");
                 return;
             }
 
@@ -305,6 +325,11 @@ namespace ForestSurvival
                 case QuestType.GatherTotal:
                     QuestGoal.Value = r.questTarget;
                     QuestProgress.Value = totalToday;
+                    break;
+                case QuestType.RepairTruck:
+                    var truck = Truck.Instance;
+                    QuestGoal.Value = truck != null ? truck.requiredParts.Length : 1;
+                    QuestProgress.Value = truck != null ? truck.InstalledCount : 0;
                     break;
             }
         }
@@ -404,11 +429,106 @@ namespace ForestSurvival
 
         void DespawnCreatures()
         {
+            for (int i = Monster.All.Count - 1; i >= 0; i--)
+            {
+                var m = Monster.All[i];
+                if (m != null && m.IsSpawned) m.NetworkObject.Despawn(true);
+            }
             for (int i = NoiseCreature.All.Count - 1; i >= 0; i--)
             {
                 var c = NoiseCreature.All[i];
                 if (c != null && c.IsSpawned) c.NetworkObject.Despawn(true);
             }
+        }
+
+        // ---------- Kaçış turu ----------
+
+        /// <summary>Sunucu: tuzakları, parçaları ve canavarları rastgele yerleştirir. Her denemede yeniden.</summary>
+        void SetupRun()
+        {
+            var r = CurrentRule;
+            NoiseEvents.Clear();
+            for (int i = BearTrap.All.Count - 1; i >= 0; i--) if (BearTrap.All[i] != null && BearTrap.All[i].IsSpawned) BearTrap.All[i].NetworkObject.Despawn(true);
+            for (int i = Log.All.Count - 1; i >= 0; i--) if (Log.All[i] != null && Log.All[i].IsPart && Log.All[i].IsSpawned) Log.All[i].NetworkObject.Despawn(true);
+            DespawnCreatures();
+            Truck.Instance?.ServerReset();
+
+            int players = Mathf.Max(1, PlayerStats.All.Count);
+            var truckPos = Truck.Instance != null ? Truck.Instance.transform.position : new Vector3(9999, 0, 9999);
+
+            // Parçalar: kamptan ve kamyondan uzakta, birbirinden ayrı
+            var used = new List<Vector3>();
+            if (partPrefabs != null)
+                foreach (var pf in partPrefabs)
+                {
+                    if (pf == null) continue;
+                    var pos = RandomSpot(used, 55f, runAreaRadius * 0.92f, truckPos, 40f, 30f);
+                    pos.y += 0.6f;
+                    var no = Instantiate(pf, pos, Quaternion.Euler(0, Random.Range(0f, 360f), 0));
+                    no.Spawn(true);
+                    used.Add(pos);
+                }
+
+            // Ayı kapanları: parçaların çevresine biraz daha sık
+            int traps = r.trapCount + players * 2;
+            var trapSpots = new List<Vector3>();
+            for (int i = 0; i < traps && bearTrapPrefab != null; i++)
+            {
+                Vector3 pos;
+                if (i < used.Count * 3 && used.Count > 0)
+                {
+                    var c = used[i % used.Count];
+                    var off = Random.insideUnitCircle.normalized * Random.Range(4f, 12f);
+                    pos = c + new Vector3(off.x, 0, off.y);
+                    pos.y = Ground(pos);
+                }
+                else pos = RandomSpot(trapSpots, safeRadius, runAreaRadius, truckPos, safeRadius, 3f);
+                trapSpots.Add(pos);
+                var no = Instantiate(bearTrapPrefab, pos + Vector3.up * 0.02f, Quaternion.Euler(0, Random.Range(0f, 360f), 0));
+                no.Spawn(true);
+            }
+
+            // Canavarlar: kamptan uzakta başlasınlar
+            for (int i = 0; i < r.listenerCount + (players >= 4 ? 1 : 0) && listenerPrefab != null; i++)
+            {
+                var pos = RandomSpot(null, 45f, runAreaRadius * 0.9f, truckPos, 25f, 0f);
+                Instantiate(listenerPrefab, pos, Quaternion.identity).Spawn(true);
+            }
+            for (int i = 0; i < r.carrierCount + (players >= 6 ? 1 : 0) && carrierPrefab != null; i++)
+            {
+                var den = Den.All.Count > 0 ? Den.All[i % Den.All.Count].transform.position : Vector3.zero;
+                var pos = den + new Vector3(2f, 0, 2f); pos.y = Ground(pos);
+                Instantiate(carrierPrefab, pos, Quaternion.identity).Spawn(true);
+            }
+        }
+
+        static float Ground(Vector3 p)
+        {
+            var t = Terrain.activeTerrain;
+            return t != null ? t.SampleHeight(p) + t.transform.position.y : 0f;
+        }
+
+        /// <summary>Kamptan minFromCamp uzakta, maxR içinde, kamyona minFromTruck, diğerlerine minSpacing uzak rastgele bir yer.</summary>
+        Vector3 RandomSpot(List<Vector3> others, float minFromCamp, float maxR, Vector3 truckPos, float minFromTruck, float minSpacing)
+        {
+            Vector3 best = Vector3.zero;
+            for (int tries = 0; tries < 60; tries++)
+            {
+                var c = Random.insideUnitCircle * maxR;
+                var p = new Vector3(c.x, 0, c.y);
+                if (p.magnitude < minFromCamp) continue;
+                var tp = p - truckPos; tp.y = 0;
+                if (tp.magnitude < minFromTruck) continue;
+                bool ok = true;
+                if (others != null) foreach (var o in others) { var d = o - p; d.y = 0; if (d.magnitude < minSpacing) { ok = false; break; } }
+                if (!ok) continue;
+                // Gölete koyma
+                if (Ground(p) < -0.6f) continue;
+                best = p;
+                break;
+            }
+            best.y = Ground(best);
+            return best;
         }
 
         // ---------- Kütükler ve devrilen ağaçlar ----------
@@ -470,6 +590,13 @@ namespace ForestSurvival
             {
                 var log = Log.All[i];
                 if (log == null || !log.IsSpawned || log.IsCarried) continue;
+                if (log.IsPart)
+                {
+                    var truck = Truck.Instance;
+                    if (truck != null && truck.InRange(log.transform.position) && truck.ServerInstall(log.partName))
+                        log.NetworkObject.Despawn(true);
+                    continue;
+                }
                 var pile = WoodPile.Near(log.transform.position);
                 if (pile == null) continue;
                 TeamInventory.Instance.Add(ResourceType.Wood, log.woodValue);

@@ -31,6 +31,7 @@ namespace ForestSurvival
         Vector3 ghostPos;
         ToolViewModel tool;
         Log helpingLog;
+        float nextRescueTick, nextStruggle, nextAttack;
 
         void Awake()
         {
@@ -75,6 +76,16 @@ namespace ForestSurvival
                 return;
             }
 
+            // Kapanda / canavar sırtında / kozada
+            var myHold = stats.Hold.Value;
+            if (myHold != Restraint.None)
+            {
+                if (carrying != null) carrying.Drop(Vector3.zero);
+                SetBuildMode(null);
+                HandleHeld(myHold);
+                return;
+            }
+
             // Kütük taşıyorsa: bırak ya da fırlat
             if (carrying != null)
             {
@@ -107,6 +118,49 @@ namespace ForestSurvival
             if (!Physics.Raycast(cam.position, cam.forward, out var hit, reach, ~0, QueryTriggerInteraction.Collide))
             {
                 ReviveProgress = 0f;
+                return;
+            }
+
+            // Kapandaki ya da kozadaki arkadaş: basılı tutarak kurtar; sırtta taşınan: canavara vur
+            var held = hit.collider.GetComponentInParent<PlayerStats>();
+            if (held != null && held != stats && held.Hold.Value != Restraint.None)
+            {
+                if (held.Hold.Value == Restraint.Carried)
+                {
+                    Prompt = $"Sol tık: Taşıyıcıya vur! ({held.DisplayName} sırtında)";
+                    if (GameInput.PrimaryDown() && Time.time >= nextAttack &&
+                        NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(held.HoldObject.Value, out var cno))
+                    {
+                        nextAttack = Time.time + 0.5f;
+                        if (tool != null) tool.Swing();
+                        AttackRpc(cno);
+                    }
+                    return;
+                }
+                bool trap = held.Hold.Value == Restraint.Trapped;
+                int pct = Mathf.RoundToInt(held.ReleaseProgress.Value * 100f);
+                Prompt = trap
+                    ? $"E (basılı): Kapanı aç — iki kişiyle çok daha hızlı  ({pct}%, {held.Rescuers.Value} kişi)"
+                    : $"E (basılı): Kozayı yırt  ({pct}%)  ·  {Mathf.CeilToInt(held.HoldTimeLeft.Value)} sn kaldı";
+                if (GameInput.InteractHeld() && Time.time >= nextRescueTick)
+                {
+                    nextRescueTick = Time.time + 0.1f;
+                    RescueTickRpc(held.NetworkObject);
+                }
+                return;
+            }
+
+            // Canavar: sol tıkla vur
+            var mon = hit.collider.GetComponentInParent<Monster>();
+            if (mon != null)
+            {
+                Prompt = mon is Carrier ? "Sol tık: Vur (sırtında biri varsa 3 vuruşta düşürür)" : "Sol tık: Vur (dikkat, sese gelir!)";
+                if (GameInput.PrimaryDown() && Time.time >= nextAttack)
+                {
+                    nextAttack = Time.time + 0.5f;
+                    if (tool != null) tool.Swing();
+                    AttackRpc(mon.NetworkObject);
+                }
                 return;
             }
 
@@ -191,6 +245,58 @@ namespace ForestSurvival
                 Prompt = "E: Su doldur";
                 if (GameInput.InteractDown()) CollectWaterRpc();
             }
+        }
+
+        // ---------- Tutulma ----------
+
+        void HandleHeld(Restraint hold)
+        {
+            switch (hold)
+            {
+                case Restraint.Trapped:
+                    Prompt = $"KAPANDASIN!  Arkadaşların E ile açmalı ({Mathf.RoundToInt(stats.ReleaseProgress.Value * 100f)}%)  ·  E basılı: kendin zorla (çok yavaş)";
+                    if (GameInput.InteractHeld() && Time.time >= nextRescueTick)
+                    {
+                        nextRescueTick = Time.time + 0.1f;
+                        RescueTickRpc(stats.NetworkObject);
+                    }
+                    break;
+                case Restraint.Carried:
+                    Prompt = "TAŞINIYORSUN!  Space / E / Sol tık'a hızlı bas: ÇIRPIN!";
+                    if ((GameInput.JumpDown() || GameInput.InteractDown() || GameInput.PrimaryDown()) && Time.time >= nextStruggle)
+                    {
+                        nextStruggle = Time.time + 0.07f;
+                        stats.StruggleRpc();
+                        controller.AddShake(0.08f);
+                    }
+                    break;
+                case Restraint.Cocooned:
+                    Prompt = $"KOZADASIN!  {Mathf.CeilToInt(stats.HoldTimeLeft.Value)} sn  ·  Arkadaşların ine gelip E ile yırtmalı";
+                    break;
+            }
+        }
+
+        [Rpc(SendTo.Server)]
+        void RescueTickRpc(NetworkObjectReference targetRef, RpcParams p = default)
+        {
+            if (!targetRef.TryGet(out var no)) return;
+            var target = no.GetComponent<PlayerStats>();
+            if (target == null) return;
+            ulong helper = p.Receive.SenderClientId;
+            if (target != stats && (!stats.IsAlive || stats.Hold.Value != Restraint.None)) return;
+            if (Vector3.Distance(transform.position, target.transform.position) > reach + 1.5f) return;
+            target.ServerRescueTick(helper);
+        }
+
+        [Rpc(SendTo.Server)]
+        void AttackRpc(NetworkObjectReference monsterRef)
+        {
+            if (!stats.IsAlive || stats.Hold.Value != Restraint.None) return;
+            if (!monsterRef.TryGet(out var no)) return;
+            var m = no.GetComponent<Monster>();
+            if (m == null || Vector3.Distance(transform.position, m.transform.position) > reach + 2.5f) return;
+            m.ServerHit(stats);
+            NoiseEvents.Emit(transform.position, 18f, stats);
         }
 
         // ---------- İnşa ----------
@@ -282,6 +388,7 @@ namespace ForestSurvival
             {
                 // Ağaç: her vuruş gövdeyi biraz daha keser; son vuruşta devrilir ve kütüklere ayrılır
                 if (node.Take(1) <= 0) return;
+                NoiseEvents.Emit(transform.position, 24f, stats);
                 node.ServerPlayHit(OwnerClientId, 0, transform.position);
                 if (node.IsDepleted) gm.ServerFellTree(node, transform.position);
                 return;

@@ -226,6 +226,64 @@ namespace ForestSurvival
                     }
                     break;
                 }
+                case "snap": // ayı kapanı: metalik şak + çınlama
+                {
+                    d = Buf(0.6f); float lp = 0f;
+                    for (int i = 0; i < d.Length; i++)
+                    {
+                        float t = i / (float)Rate;
+                        float n = Noise(); lp += (n - lp) * 0.35f;
+                        d[i] = (n - lp) * Mathf.Exp(-t * 80f) * 1.2f
+                             + Mathf.Sin(2f * Mathf.PI * 1250f * t) * Mathf.Exp(-t * 9f) * 0.25f
+                             + Mathf.Sin(2f * Mathf.PI * 1870f * t) * Mathf.Exp(-t * 13f) * 0.18f
+                             + Mathf.Sin(2f * Mathf.PI * 95f * t) * Mathf.Exp(-t * 20f) * 0.6f;
+                    }
+                    break;
+                }
+                case "scream": // acı çığlığı (yer tutucu): titreyen, düşen ses
+                {
+                    d = Buf(0.9f); float ph = 0f, lp = 0f;
+                    for (int i = 0; i < d.Length; i++)
+                    {
+                        float t = i / (float)Rate;
+                        float f = 620f - 260f * t + Mathf.Sin(2f * Mathf.PI * 9f * t) * 35f;
+                        ph += 2f * Mathf.PI * f / Rate;
+                        float v = Mathf.Sin(ph) + 0.5f * Mathf.Sin(2f * ph) + 0.25f * Mathf.Sin(3f * ph);
+                        lp += (Noise() - lp) * 0.4f;
+                        float env = Mathf.SmoothStep(0f, 1f, t / 0.06f) * Mathf.Pow(1f - t / 0.9f, 1.5f);
+                        d[i] = (v * 0.28f + lp * 0.12f) * env;
+                    }
+                    break;
+                }
+                case "growl": // canavar hırıltısı: alçak, pürüzlü
+                {
+                    d = Buf(1.1f); float ph = 0f, lp = 0f;
+                    for (int i = 0; i < d.Length; i++)
+                    {
+                        float t = i / (float)Rate;
+                        float f = 70f + Mathf.Sin(2f * Mathf.PI * 3f * t) * 12f;
+                        ph += 2f * Mathf.PI * f / Rate;
+                        float saw = (ph / (2f * Mathf.PI)) % 1f * 2f - 1f;
+                        lp += (Noise() - lp) * 0.12f;
+                        float rasp = 0.5f + 0.5f * Mathf.Sin(2f * Mathf.PI * 31f * t);
+                        float env = Mathf.SmoothStep(0f, 1f, t / 0.2f) * (1f - t / 1.1f);
+                        d[i] = (saw * 0.3f * rasp + lp * 0.9f) * env;
+                    }
+                    break;
+                }
+                case "shriek": // dinleyenin atılma çığlığı: tiz, kesik
+                {
+                    d = Buf(0.5f); float ph = 0f;
+                    for (int i = 0; i < d.Length; i++)
+                    {
+                        float t = i / (float)Rate;
+                        float f = 1400f + 900f * t + Mathf.Sin(2f * Mathf.PI * 40f * t) * 120f;
+                        ph += 2f * Mathf.PI * f / Rate;
+                        float env = Mathf.SmoothStep(0f, 1f, t / 0.03f) * (1f - t / 0.5f);
+                        d[i] = (Mathf.Sin(ph) * 0.2f + Noise() * 0.12f) * env;
+                    }
+                    break;
+                }
                 case "fail": // inen iki nota
                 {
                     d = Buf(0.8f);

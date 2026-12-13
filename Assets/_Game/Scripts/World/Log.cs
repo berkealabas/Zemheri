@@ -23,6 +23,9 @@ namespace ForestSurvival
         public float holdDistance = 2f;
         public float throwSpeed = 11f;
         public float helperRange = 4.5f;
+        [Tooltip("Boş değilse bu bir araç parçasıdır (ör. Akü). Kamyonun yanına bırakılınca takılır.")]
+        public string partName = "";
+        public bool IsPart => !string.IsNullOrEmpty(partName);
 
         public NetworkVariable<ulong> Carrier = new(NoCarrier);
         public NetworkVariable<int> Helpers = new(0);

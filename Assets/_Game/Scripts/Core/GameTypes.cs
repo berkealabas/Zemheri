@@ -2,7 +2,7 @@ namespace ForestSurvival
 {
     public enum RuleType { Cevre, Biyolojik, Varlik, Kaynak, Sosyal, Meta, Psikolojik }
 
-    public enum QuestType { BuildStructures, DrinkWaterPerPlayer, GatherFood, GatherTotal }
+    public enum QuestType { BuildStructures, DrinkWaterPerPlayer, GatherFood, GatherTotal, RepairTruck }
 
     public enum QuestDeadline { NightStart, DayEnd }
 
@@ -13,6 +13,9 @@ namespace ForestSurvival
     public enum DayPhase : byte { Lobby, Day, Night, Result, Victory }
 
     public enum PlayerState : byte { Alive, Downed, Dead }
+
+    /// <summary>Oyuncuyu tutan şey: kapan, canavarın sırtı ya da koza.</summary>
+    public enum Restraint : byte { None, Trapped, Carried, Cocooned }
 
     public enum PlayerRole : byte { Doktor, Muhendis, Avci, Kasif }
 

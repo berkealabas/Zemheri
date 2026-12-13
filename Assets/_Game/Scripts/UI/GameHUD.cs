@@ -243,19 +243,37 @@ namespace ForestSurvival
                     GUI.color = old;
                 }
 
-                if (stats.State.Value == PlayerState.Downed)
+                if (stats.Hold.Value == Restraint.Carried)
+                {
+                    GUI.Label(new Rect(0, H / 2 - 60, W, 120),
+                        stats.IsAlive ? "TAŞINIYORSUN!\nSpace / E / Sol tık'a hızlı bas, çırpın! Arkadaşların ona 3 kez vurmalı."
+                                      : "TAŞINIYORSUN!\nArkadaşların Taşıyıcı'ya 3 kez vurup seni düşürmeli.", title);
+                }
+                else if (stats.Hold.Value == Restraint.Cocooned)
+                {
+                    Fill(new Rect(0, 0, W, H), new Color(0.75f, 0.78f, 0.68f, 0.35f));
+                    GUI.Label(new Rect(0, H / 2 - 60, W, 120),
+                        $"KOZAYA SARILDIN\nArkadaşların {Mathf.CeilToInt(stats.HoldTimeLeft.Value)} saniye içinde ine gelip seni kurtarmalı.", title);
+                }
+                else if (stats.State.Value == PlayerState.Downed)
                 {
                     Fill(new Rect(0, 0, W, H), new Color(0.4f, 0f, 0f, 0.35f));
                     GUI.Label(new Rect(0, H / 2 - 60, W, 120),
-                        $"YERE DÜŞTÜN\nArkadaşların {Mathf.CeilToInt(stats.DownedTimeLeft.Value)} saniye içinde seni kaldırmalı.", title);
+                        stats.Hold.Value == Restraint.Trapped
+                            ? $"KAPANDA YERE DÜŞTÜN\nÖnce kapanı açın, sonra kaldırın. {Mathf.CeilToInt(stats.DownedTimeLeft.Value)} sn."
+                            : $"YERE DÜŞTÜN\nArkadaşların {Mathf.CeilToInt(stats.DownedTimeLeft.Value)} saniye içinde seni kaldırmalı.", title);
                 }
             }
 
             // Görev bitti: kampa dönme çağrısı ve geri sayım
-            if (gm.Phase.Value == DayPhase.Day && gm.IsQuestComplete())
+            if ((gm.Phase.Value == DayPhase.Day || (gm.IsRun && gm.IsNight)) && gm.IsQuestComplete())
             {
                 var call = new GUIStyle(label) { fontSize = 26, alignment = TextAnchor.MiddleCenter };
-                string msg = gm.CampCountdown.Value >= 0f
+                string msg = gm.IsRun
+                    ? (gm.CampCountdown.Value >= 0f
+                        ? $"HERKES KAMYONDA  ·  {Mathf.CeilToInt(gm.CampCountdown.Value)} SN İÇİNDE KAÇIYORSUNUZ"
+                        : "KAMYON HAZIR  ·  HERKES KAMYONUN YANINA TOPLANSIN (kapandaki/kozadakileri kurtarın)")
+                    : gm.CampCountdown.Value >= 0f
                     ? $"HERKES KAMPTA  ·  GECE {Mathf.CeilToInt(gm.CampCountdown.Value)} SN İÇİNDE BAŞLIYOR"
                     : "GÖREV TAMAM  ·  GECEYİ ERKEN BAŞLATMAK İÇİN HERKES KAMP ATEŞİNE DÖNSÜN";
                 Fill(new Rect(W / 2 - 420, 108, 840, 44), Panel);
@@ -405,7 +423,7 @@ namespace ForestSurvival
             var win = new GUIStyle(display) { fontSize = 120 };
             win.normal.textColor = Accent;
             GUI.Label(new Rect(0, 90, W, 130), "KURTULDUNUZ!", win);
-            GUI.Label(new Rect(0, 200, W, 40), "Helikopter geldi. Kimse geride kalmadı.", center);
+            GUI.Label(new Rect(0, 200, W, 40), gm.IsRun ? "Kamyonla ormandan kaçtınız. Ama yol daha bitmedi..." : "Helikopter geldi. Kimse geride kalmadı.", center);
 
             int total = Mathf.RoundToInt(gm.StatTotalTime.Value);
             string s =

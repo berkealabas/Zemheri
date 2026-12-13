@@ -111,7 +111,8 @@ namespace ForestSurvival
             {
                 playerCamera.transform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
                 var lp = playerCamera.transform.localPosition;
-                float eye = !alive ? 0.4f : (IsCrouching ? 1.0f : 1.6f);
+                var holdNow = stats != null ? stats.Hold.Value : Restraint.None;
+                float eye = holdNow == Restraint.Carried ? 1.1f : holdNow == Restraint.Cocooned ? 1.5f : !alive ? 0.4f : (IsCrouching ? 1.0f : 1.6f);
                 lp.y = Mathf.Lerp(lp.y, eye - landingDip, Time.deltaTime * 10f);
                 landingDip = Mathf.MoveTowards(landingDip, 0f, Time.deltaTime * 1.5f);
                 lp.x = 0f;
@@ -125,6 +126,17 @@ namespace ForestSurvival
                 }
                 playerCamera.transform.localPosition = lp;
             }
+
+            // Kapan / canavar sırtı / koza: yürüyemez, sadece etrafa bakar
+            var hold = stats != null ? stats.Hold.Value : Restraint.None;
+            if (hold == Restraint.Carried)
+            {
+                FollowCarrier();
+                if (Noise.Value != 0f) Noise.Value = 0f;
+                return;
+            }
+            if (!cc.enabled) cc.enabled = true;
+            if (hold != Restraint.None) canAct = false;
 
             // Hareket
             Vector2 input = canAct ? GameInput.Move() : Vector2.zero;
@@ -188,6 +200,19 @@ namespace ForestSurvival
             float noise = !moving ? 0f : (wantsSprint ? 1f : (IsCrouching ? 0.08f : 0.3f));
             if (Time.time < noiseSpikeUntil) noise = Mathf.Max(noise, noiseSpikeLevel);
             if (Mathf.Abs(Noise.Value - noise) > 0.05f) Noise.Value = noise;
+        }
+
+        /// <summary>Sahip: taşınırken canavarın sırtında dur, çırpınırken sallan.</summary>
+        void FollowCarrier()
+        {
+            cc.enabled = false;
+            verticalVelocity = 0f;
+            var nm = NetworkManager;
+            if (nm == null || !nm.SpawnManager.SpawnedObjects.TryGetValue(stats.HoldObject.Value, out var no)) return;
+            var carrier = no.GetComponent<Carrier>();
+            if (carrier == null) return;
+            var target = carrier.BackPoint + Vector3.up * (Mathf.Sin(Time.time * 9f) * 0.06f);
+            transform.position = Vector3.Lerp(transform.position, target, Time.deltaTime * 12f);
         }
 
         /// <summary>Kısa süreli gürültü (ağaç kesmek gibi).</summary>
