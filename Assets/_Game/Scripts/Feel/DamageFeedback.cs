@@ -1,4 +1,6 @@
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 namespace ForestSurvival
 {
@@ -18,6 +20,13 @@ namespace ForestSurvival
         float lastHealth = -1f;
         float redFlash, acidGlow, healFlash, lowPulseTime, nextBeat;
         float acidHurtUntil;
+
+        // Ekran sonrası efektler: can azken renk solar, darbede kısa renk kayması
+        Volume volume;
+        ColorAdjustments colorAdj;
+        ChromaticAberration chroma;
+        float baseSaturation;
+        bool volumeReady;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot()
@@ -43,7 +52,13 @@ namespace ForestSurvival
         void Update()
         {
             var me = LocalStats();
-            if (me == null) { lastHealth = -1f; redFlash = acidGlow = healFlash = 0f; return; }
+            if (me == null)
+            {
+                lastHealth = -1f; redFlash = acidGlow = healFlash = 0f;
+                if (colorAdj != null) { colorAdj.saturation.value = baseSaturation; chroma.intensity.value = 0f; }
+                volumeReady = false; colorAdj = null; chroma = null;
+                return;
+            }
 
             float h = me.Health.Value;
             if (lastHealth < 0f) lastHealth = h;
@@ -69,6 +84,7 @@ namespace ForestSurvival
             }
             else if (delta > 2f) healFlash = 0.7f;
 
+            UpdatePost(me, h);
             acidGlow = Mathf.MoveTowards(acidGlow, Time.time < acidHurtUntil ? 1f : 0f, Time.deltaTime * 2f);
             redFlash = Mathf.MoveTowards(redFlash, 0f, Time.deltaTime * 1.4f);
             healFlash = Mathf.MoveTowards(healFlash, 0f, Time.deltaTime * 1.5f);
@@ -105,6 +121,36 @@ namespace ForestSurvival
             if (healFlash > 0.01f) { GUI.color = new Color(0.4f, 1f, 0.6f, healFlash * 0.4f); GUI.DrawTexture(full, vignette); }
 
             GUI.color = Color.white;
+        }
+
+        void UpdatePost(PlayerStats me, float h)
+        {
+            if (!volumeReady)
+            {
+                volumeReady = true;
+                foreach (var v in Object.FindObjectsByType<Volume>())
+                    if (v.isGlobal) { volume = v; break; }
+                if (volume != null)
+                {
+                    var prof = volume.profile; // çalışma anında kopya
+                    if (!prof.TryGet(out colorAdj)) colorAdj = prof.Add<ColorAdjustments>(true);
+                    if (!prof.TryGet(out chroma)) chroma = prof.Add<ChromaticAberration>(true);
+                    baseSaturation = colorAdj.saturation.overrideState ? colorAdj.saturation.value : 0f;
+                    colorAdj.saturation.overrideState = true;
+                    chroma.intensity.overrideState = true;
+                }
+            }
+            if (colorAdj == null) return;
+            bool down = me.State.Value != PlayerState.Alive;
+            float lowT = down ? 1f : Mathf.Clamp01((40f - h) / 40f);
+            colorAdj.saturation.value = Mathf.Lerp(baseSaturation, -70f, lowT);
+            chroma.intensity.value = Mathf.Clamp01(redFlash * 0.9f + lowT * 0.25f + acidGlow * 0.3f);
+        }
+
+        void OnDestroy()
+        {
+            if (colorAdj != null) colorAdj.saturation.value = baseSaturation;
+            if (chroma != null) chroma.intensity.value = 0f;
         }
 
         static Texture2D MakeVignette()

@@ -40,6 +40,11 @@ namespace ForestSurvival
 
         public const float CocoonSeconds = 75f;
         BearTrap heldTrap;
+        /// <summary>Sunucu: tutulmanın başladığı an (Taşıyıcı biraz bekleyip gelsin).</summary>
+        [System.NonSerialized] public float HoldSince;
+        /// <summary>Sunucu: canavardan kurtulan oyuncu bir süre tekrar kapılmaz.</summary>
+        [System.NonSerialized] public float GrabImmuneUntil;
+        [System.NonSerialized] public float DownedSince;
         float screamTimer;
         readonly Dictionary<ulong, float> rescuerTick = new();
 
@@ -172,6 +177,12 @@ namespace ForestSurvival
                         ScreamRpc();
                     }
                     break;
+                case Restraint.Hanging:
+                    screamTimer -= dt;
+                    if (screamTimer <= 0f) { screamTimer = 5f; NoiseEvents.Emit(transform.position, 30f, this); ScreamRpc(); }
+                    HoldTimeLeft.Value -= dt;
+                    if (HoldTimeLeft.Value <= 0f) { ServerFree(); Damage(8f); return; } // ip koptu, düştü
+                    break;
                 case Restraint.Cocooned:
                     HoldTimeLeft.Value -= dt;
                     if (HoldTimeLeft.Value <= 0f)
@@ -192,8 +203,10 @@ namespace ForestSurvival
             if (Rescuers.Value != n) Rescuers.Value = n;
 
             float rate = 0f;
-            if (Hold.Value == Restraint.Trapped) rate = n >= 2 ? 1f / 2f : n == 1 ? 1f / 6f : 0f;
+            if (Hold.Value == Restraint.Trapped) rate = n >= 2 ? 1f / 1.5f : n == 1 ? 1f / 3.5f : 0f;
             else if (Hold.Value == Restraint.Cocooned) rate = n >= 1 ? 1f / (n >= 2 ? 1.5f : 3f) : 0f;
+            else if (Hold.Value == Restraint.Hanging) rate = n >= 1 ? 1f / 1.5f : 0f;
+            else if (Hold.Value == Restraint.InPit) rate = n >= 1 ? 1f / (n >= 2 ? 1f : 2f) : 0f;
 
             if (rate > 0f)
             {
@@ -209,12 +222,55 @@ namespace ForestSurvival
         {
             if (!IsServer || Hold.Value == Restraint.None || Hold.Value == Restraint.Carried) return;
             rescuerTick[helper] = Time.time;
+            if (helper != OwnerClientId) lastRescuer = helper;
+        }
+
+        ulong lastRescuer = ulong.MaxValue;
+
+        public void ServerHang(BearTrap trap)
+        {
+            if (!IsServer) return;
+            heldTrap = trap;
+            Hold.Value = Restraint.Hanging;
+            HoldSince = Time.time;
+            HoldTimeLeft.Value = 25f;
+            ReleaseProgress.Value = 0f;
+            rescuerTick.Clear();
+            screamTimer = 0.3f;
+            GameManager.Instance?.ReportStat("trap");
+            TeleportOwnerRpc(trap.HangPoint - Vector3.up * 1.0f);
+            ToastFromServer("İP TUZAĞI! Baş aşağı asıldın. Arkadaşın E ile ipi kesmeli, yoksa ip kopunca düşersin.");
+        }
+
+        public void ServerPit(BearTrap trap)
+        {
+            if (!IsServer) return;
+            heldTrap = trap;
+            Hold.Value = Restraint.InPit;
+            HoldSince = Time.time;
+            ReleaseProgress.Value = 0f;
+            rescuerTick.Clear();
+            GameManager.Instance?.ReportStat("trap");
+            TeleportOwnerRpc(trap.PitBottom + Vector3.up * 0.05f);
+            ToastFromServer("ÇUKURA DÜŞTÜN! Space'e bas: tırman (dayanıklılık harcar). Arkadaşın E ile çekebilir.");
+        }
+
+        /// <summary>Sahip: çukurda tırmanma hamlesi. strength = dayanıklılık oranı (0..1).</summary>
+        [Rpc(SendTo.Server)]
+        public void ClimbRpc(float strength)
+        {
+            if (Hold.Value != Restraint.InPit || !IsAlive || Time.time < nextSkill) return;
+            nextSkill = Time.time + 0.12f;
+            ReleaseProgress.Value = Mathf.Min(1f, ReleaseProgress.Value + 0.09f * Mathf.Clamp01(strength));
+            if (ReleaseProgress.Value >= 1f) ServerFree();
         }
 
         public void ServerTrap(BearTrap trap)
         {
             if (!IsServer) return;
             heldTrap = trap;
+            HoldSince = Time.time;
+            GameManager.Instance?.ReportStat("trap");
             Hold.Value = Restraint.Trapped;
             ReleaseProgress.Value = 0f;
             rescuerTick.Clear();
@@ -226,6 +282,7 @@ namespace ForestSurvival
         {
             if (!IsServer) return;
             if (heldTrap != null) heldTrap = null; // kapan bacağı bıraktı, canavar kopardı
+            GameManager.Instance?.ReportStat("carried");
             Hold.Value = Restraint.Carried;
             HoldObject.Value = carrier.NetworkObjectId;
             ReleaseProgress.Value = 0f;
@@ -238,6 +295,7 @@ namespace ForestSurvival
             if (!IsServer) return;
             Hold.Value = Restraint.None;
             HoldObject.Value = 0;
+            GrabImmuneUntil = Time.time + 10f;
             at.y = GroundAt(at) + 0.1f;
             TeleportOwnerRpc(at);
         }
@@ -247,6 +305,7 @@ namespace ForestSurvival
             if (!IsServer) return;
             Hold.Value = Restraint.Cocooned;
             HoldObject.Value = 0;
+            GameManager.Instance?.ReportStat("cocoon");
             HoldTimeLeft.Value = CocoonSeconds;
             ReleaseProgress.Value = 0f;
             rescuerTick.Clear();
@@ -270,13 +329,32 @@ namespace ForestSurvival
         void ServerFree()
         {
             var was = Hold.Value;
+            if (lastRescuer != ulong.MaxValue && rescuerTick.TryGetValue(lastRescuer, out var tk) && Time.time - tk < 0.5f)
+                GameManager.Instance?.ReportStat("rescue");
+            lastRescuer = ulong.MaxValue;
+            // Asılıyken ya da çukurdayken: yere / çukurun kenarına bırak
+            if (heldTrap != null && was == Restraint.Hanging)
+                TeleportOwnerRpc(heldTrap.transform.position + Vector3.up * 0.15f);
+            else if (heldTrap != null && was == Restraint.InPit)
+            {
+                var edge = heldTrap.transform.position + transform.right * (heldTrap.pitRadius + 0.8f);
+                edge.y = GroundAt(edge) + 0.15f;
+                TeleportOwnerRpc(edge);
+            }
+            GrabImmuneUntil = Time.time + 6f;
             Hold.Value = Restraint.None;
             HoldObject.Value = 0;
             ReleaseProgress.Value = 0f;
             rescuerTick.Clear();
             heldTrap = null;
             if (was == Restraint.Cocooned && State.Value == PlayerState.Downed) Revive();
-            FreedRpc(was == Restraint.Trapped ? "Kapan açıldı!" : "Kozadan kurtuldun!");
+            FreedRpc(was switch
+            {
+                Restraint.Trapped => "Kapan açıldı!",
+                Restraint.Hanging => "İp kesildi!",
+                Restraint.InPit => "Çukurdan çıktın!",
+                _ => "Kozadan kurtuldun!"
+            });
         }
 
         static float GroundAt(Vector3 p)
@@ -295,6 +373,9 @@ namespace ForestSurvival
         void FreedRpc(string msg)
         {
             GameAudio.Play("snap", transform.position, 0.5f, 0.1f);
+            FxManager.Emit(FxManager.Burst.Sparks, transform.position + Vector3.up * 0.3f, 10);
+            FxManager.Emit(FxManager.Burst.Dust, transform.position + Vector3.up * 0.2f, 6);
+            FxManager.EmitAt(FxManager.Burst.RingGround, transform.position + Vector3.up * 0.05f);
             FxManager.Float(transform.position + Vector3.up * 2f, msg, new Color(0.6f, 1f, 0.6f));
         }
 
@@ -308,7 +389,7 @@ namespace ForestSurvival
             nextSkill = Time.time + 0.3f;
             if (success)
             {
-                ReleaseProgress.Value = Mathf.Min(1f, ReleaseProgress.Value + 0.25f);
+                ReleaseProgress.Value = Mathf.Min(1f, ReleaseProgress.Value + 0.34f);
                 if (ReleaseProgress.Value >= 1f) ServerFree();
             }
             else
@@ -322,11 +403,11 @@ namespace ForestSurvival
 
         /// <summary>Sahip: taşınırken çırpınma.</summary>
         [Rpc(SendTo.Server)]
-        public void StruggleRpc()
+        public void StruggleRpc(float strength)
         {
-            if (Hold.Value != Restraint.Carried) return;
+            if (Hold.Value != Restraint.Carried || !IsAlive) return;
             if (NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(HoldObject.Value, out var no))
-                no.GetComponent<Carrier>()?.ServerStruggle();
+                no.GetComponent<Carrier>()?.ServerStruggle(Mathf.Clamp01(strength));
         }
 
         bool IsUnderRoof()
@@ -349,6 +430,7 @@ namespace ForestSurvival
             if (Health.Value <= 0f)
             {
                 State.Value = PlayerState.Downed;
+                DownedSince = Time.time;
                 DownedTimeLeft.Value = DownedDuration;
                 GameManager.Instance?.ReportDowned();
                 GameManager.Instance?.AnnounceDowned(DisplayName);

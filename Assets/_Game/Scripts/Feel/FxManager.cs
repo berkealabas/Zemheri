@@ -12,7 +12,7 @@ namespace ForestSurvival
     {
         public static FxManager Instance { get; private set; }
 
-        public enum Burst { WoodChips, StoneSparks, Leaves, Dust }
+        public enum Burst { WoodChips, StoneSparks, Leaves, Dust, Sparks, Blood, Bark, Smoke, RingGround, RingAir, Wisp, Sawdust }
 
         public struct FloatingText
         {
@@ -45,6 +45,161 @@ namespace ForestSurvival
             systems[Burst.StoneSparks] = MakeSystem("StoneSparks", new Color(0.55f, 0.55f, 0.58f), new Color(1f, 0.85f, 0.45f), 0.06f, 4.5f, 1.2f, 0.45f);
             systems[Burst.Leaves] = MakeSystem("Leaves", new Color(0.3f, 0.55f, 0.18f), new Color(0.55f, 0.75f, 0.25f), 0.12f, 1.8f, 0.25f, 1.1f, SoftDot());
             systems[Burst.Dust] = MakeSystem("Dust", new Color(0.6f, 0.55f, 0.45f, 0.45f), new Color(0.75f, 0.7f, 0.6f, 0.3f), 1.1f, 1.6f, -0.03f, 1.4f, SoftDot());
+            BuildExtraSystems();
+        }
+
+        // ---------------- Gelişmiş efektler ----------------
+
+        static Shader ParticleShader => Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Sprites/Default");
+
+        static Material ParticleMat(Texture2D tex, bool additive)
+        {
+            var m = new Material(ParticleShader);
+            if (tex != null) { m.mainTexture = tex; if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex); }
+            if (m.HasProperty("_Surface"))
+            {
+                m.SetFloat("_Surface", 1f);           // saydam
+                m.SetFloat("_Blend", additive ? 2f : 0f); // 2 = toplamalı, 0 = alfa
+                m.SetOverrideTag("RenderType", "Transparent");
+                m.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                m.SetInt("_DstBlend", additive ? (int)UnityEngine.Rendering.BlendMode.One : (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                m.SetInt("_ZWrite", 0);
+                m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                if (additive) m.EnableKeyword("_ALPHAPREMULTIPLY_ON");
+                m.renderQueue = 3000;
+            }
+            return m;
+        }
+
+        static Mesh cube;
+        static Mesh CubeMesh()
+        {
+            if (cube != null) return cube;
+            var g = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            cube = g.GetComponent<MeshFilter>().sharedMesh;
+            Destroy(g);
+            return cube;
+        }
+
+        ParticleSystem Base(string name, int max, float lifeMin, float lifeMax, float sizeMin, float sizeMax, float speedMin, float speedMax, float gravity, Color a, Color b)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(transform, false);
+            var ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main;
+            main.playOnAwake = false; main.loop = false;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(lifeMin, lifeMax);
+            main.startSize = new ParticleSystem.MinMaxCurve(sizeMin, sizeMax);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(speedMin, speedMax);
+            main.gravityModifier = gravity;
+            main.startColor = new ParticleSystem.MinMaxGradient(a, b);
+            main.maxParticles = max;
+            var em = ps.emission; em.enabled = false;
+            var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Sphere; sh.radius = 0.1f;
+            go.GetComponent<ParticleSystemRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            return ps;
+        }
+
+        static AnimationCurve FadeOut => AnimationCurve.EaseInOut(0f, 1f, 1f, 0f);
+
+        void AlphaFade(ParticleSystem ps)
+        {
+            var col = ps.colorOverLifetime; col.enabled = true;
+            var g = new Gradient();
+            g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                      new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, 0.6f), new GradientAlphaKey(0f, 1f) });
+            col.color = g;
+        }
+
+        void BuildExtraSystems()
+        {
+            // Kıvılcım: parlak, uzayan çizgiler (bloom ile parlar)
+            var sp = Base("Sparks", 300, 0.15f, 0.45f, 0.025f, 0.05f, 4f, 9f, 1.2f, new Color(4f, 2.4f, 0.8f), new Color(3f, 1.2f, 0.3f));
+            var r = sp.GetComponent<ParticleSystemRenderer>();
+            r.renderMode = ParticleSystemRenderMode.Stretch; r.velocityScale = 0.06f; r.lengthScale = 1.5f;
+            r.sharedMaterial = ParticleMat(SoftDot(), true);
+            AlphaFade(sp);
+            systems[Burst.Sparks] = sp;
+
+            // Kan damlası: koyu kırmızı, yere düşer
+            var bl = Base("Blood", 200, 0.5f, 0.9f, 0.04f, 0.09f, 1.5f, 4f, 2.2f, new Color(0.45f, 0.02f, 0.02f), new Color(0.25f, 0f, 0f));
+            bl.GetComponent<ParticleSystemRenderer>().sharedMaterial = ParticleMat(SoftDot(), false);
+            var blc = bl.collision; blc.enabled = true; blc.type = ParticleSystemCollisionType.World; blc.quality = ParticleSystemCollisionQuality.Low; blc.bounce = 0f; blc.lifetimeLoss = 0.6f; blc.dampen = 1f;
+            systems[Burst.Blood] = bl;
+
+            // Kabuk parçaları: küçük dönen küpler, yerde seker
+            var bk = Base("Bark", 200, 1.8f, 3f, 0.04f, 0.11f, 2.5f, 5f, 1.6f, new Color(0.35f, 0.22f, 0.12f), new Color(0.82f, 0.64f, 0.4f));
+            var main = bk.main; main.startRotation3D = true;
+            main.startRotationX = new ParticleSystem.MinMaxCurve(0f, 6.28f); main.startRotationY = new ParticleSystem.MinMaxCurve(0f, 6.28f); main.startRotationZ = new ParticleSystem.MinMaxCurve(0f, 6.28f);
+            var bkr = bk.GetComponent<ParticleSystemRenderer>();
+            bkr.renderMode = ParticleSystemRenderMode.Mesh; bkr.mesh = CubeMesh();
+            var lit = new Material(Shader.Find("Universal Render Pipeline/Particles/Lit") ?? Shader.Find("Universal Render Pipeline/Lit"));
+            bkr.sharedMaterial = lit;
+            var rot = bk.rotationOverLifetime; rot.enabled = true; rot.separateAxes = true;
+            rot.x = new ParticleSystem.MinMaxCurve(-8f, 8f); rot.y = new ParticleSystem.MinMaxCurve(-8f, 8f); rot.z = new ParticleSystem.MinMaxCurve(-8f, 8f);
+            var bkc = bk.collision; bkc.enabled = true; bkc.type = ParticleSystemCollisionType.World; bkc.quality = ParticleSystemCollisionQuality.Low; bkc.bounce = 0.35f; bkc.dampen = 0.4f;
+            var bks = bk.sizeOverLifetime; bks.enabled = true; bks.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0, 1), new Keyframe(0.8f, 1), new Keyframe(1, 0)));
+            systems[Burst.Bark] = bk;
+
+            // Talaş: ince açık renkli toz
+            var sd = Base("Sawdust", 300, 0.6f, 1.2f, 0.02f, 0.05f, 1f, 3f, 0.5f, new Color(0.9f, 0.78f, 0.55f, 0.9f), new Color(0.75f, 0.6f, 0.4f, 0.8f));
+            sd.GetComponent<ParticleSystemRenderer>().sharedMaterial = ParticleMat(SoftDot(), false);
+            AlphaFade(sd);
+            systems[Burst.Sawdust] = sd;
+
+            // Duman: büyüyen, yükselen, solan
+            var sm = Base("Smoke", 150, 1.6f, 2.8f, 0.5f, 0.9f, 0.3f, 0.9f, -0.05f, new Color(0.45f, 0.45f, 0.45f, 0.5f), new Color(0.3f, 0.3f, 0.32f, 0.4f));
+            sm.GetComponent<ParticleSystemRenderer>().sharedMaterial = ParticleMat(SoftDot(), false);
+            var sms = sm.sizeOverLifetime; sms.enabled = true; sms.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.6f, 1f, 2.5f));
+            AlphaFade(sm);
+            systems[Burst.Smoke] = sm;
+
+            // Şok halkası (yerde): tuzak tetiklenince
+            var rg = Base("RingGround", 20, 0.45f, 0.45f, 0.3f, 0.3f, 0f, 0f, 0f, new Color(1f, 1f, 1f, 0.55f), new Color(1f, 1f, 1f, 0.55f));
+            var rgr = rg.GetComponent<ParticleSystemRenderer>(); rgr.renderMode = ParticleSystemRenderMode.HorizontalBillboard; rgr.sharedMaterial = ParticleMat(RingTex(), false);
+            var rgs = rg.sizeOverLifetime; rgs.enabled = true; rgs.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 0.3f, 1f, 12f));
+            AlphaFade(rg);
+            systems[Burst.RingGround] = rg;
+
+            // Ses dalgası (havada): Dinleyen çığlık atınca
+            var ra = Base("RingAir", 20, 0.6f, 0.6f, 0.5f, 0.5f, 0f, 0f, 0f, new Color(0.8f, 0.9f, 1f, 0.5f), new Color(0.8f, 0.9f, 1f, 0.5f));
+            var rar = ra.GetComponent<ParticleSystemRenderer>(); rar.sharedMaterial = ParticleMat(RingTex(), true);
+            var ras = ra.sizeOverLifetime; ras.enabled = true; ras.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 0.5f, 1f, 16f));
+            AlphaFade(ra);
+            systems[Burst.RingAir] = ra;
+
+            // Parlayan zerre: ruh izi, ateş böceği
+            var w = Base("Wisp", 400, 0.8f, 1.6f, 0.05f, 0.12f, 0.1f, 0.6f, -0.02f, new Color(0.5f, 2f, 2.4f), new Color(0.4f, 1.4f, 2f));
+            w.GetComponent<ParticleSystemRenderer>().sharedMaterial = ParticleMat(SoftDot(), true);
+            AlphaFade(w);
+            systems[Burst.Wisp] = w;
+        }
+
+        static Texture2D ringTex;
+        static Texture2D RingTex()
+        {
+            if (ringTex != null) return ringTex;
+            const int N = 128;
+            ringTex = new Texture2D(N, N, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < N; y++)
+                for (int x = 0; x < N; x++)
+                {
+                    float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(N / 2f, N / 2f)) / (N / 2f);
+                    float a = Mathf.Clamp01(1f - Mathf.Abs(d - 0.85f) / 0.12f);
+                    ringTex.SetPixel(x, y, new Color(1, 1, 1, a * a));
+                }
+            ringTex.Apply();
+            return ringTex;
+        }
+
+        /// <summary>Tek parçacık (halka gibi) tam bu noktada.</summary>
+        public static void EmitAt(Burst kind, Vector3 position, int count = 1)
+        {
+            if (Instance == null || !Instance.systems.TryGetValue(kind, out var ps)) return;
+            var p = new ParticleSystem.EmitParams { position = position, applyShapeToPosition = false, velocity = Vector3.zero };
+            ps.Emit(p, count);
         }
 
         ParticleSystem MakeSystem(string name, Color a, Color b, float size, float speed, float gravity, float life, Texture2D tex = null)

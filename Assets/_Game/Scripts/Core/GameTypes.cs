@@ -15,7 +15,9 @@ namespace ForestSurvival
     public enum PlayerState : byte { Alive, Downed, Dead }
 
     /// <summary>Oyuncuyu tutan şey: kapan, canavarın sırtı ya da koza.</summary>
-    public enum Restraint : byte { None, Trapped, Carried, Cocooned }
+    public enum Restraint : byte { None, Trapped, Carried, Cocooned, Hanging, InPit }
+
+    public enum TrapKind : byte { Bear, Snare, Pit }
 
     public enum PlayerRole : byte { Doktor, Muhendis, Avci, Kasif }
 

@@ -12,13 +12,13 @@ namespace ForestSurvival
         public float lookSensitivity = 2f;
         public float gravity = -20f;
         public float jumpHeight = 1.1f;
-        public float jumpStaminaCost = 12f;
+        public float jumpStaminaCost = 8f;
         public float crouchSpeed = 2f;
         public float standHeight = 1.8f;
         public float crouchHeight = 1.1f;
         public float maxStamina = 100f;
-        public float sprintCostPerSecond = 20f;
-        public float staminaRegenPerSecond = 12f;
+        public float sprintCostPerSecond = 9f;
+        public float staminaRegenPerSecond = 16f;
 
         [SerializeField] Camera playerCamera;
         [SerializeField] Renderer[] hideForOwner;
@@ -28,6 +28,14 @@ namespace ForestSurvival
             NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
 
         public float Stamina { get; private set; }
+
+        /// <summary>Çırpınma/tırmanma gibi hamlelerde dayanıklılık harcar. Yetmezse false.</summary>
+        public bool SpendStamina(float amount)
+        {
+            if (Stamina < amount) return false;
+            Stamina -= amount;
+            return true;
+        }
         /// <summary>0 = duruyor, 1 = koşuyor. Baltanın sallanması için.</summary>
         public float MoveSpeedNormalized { get; private set; }
         public bool IsCrouching { get; private set; }
@@ -117,7 +125,11 @@ namespace ForestSurvival
             }
             if (playerCamera != null)
             {
-                playerCamera.transform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+                bool hanging = stats != null && stats.Hold.Value == Restraint.Hanging;
+                // Baş aşağı asılıyken dünya ters döner ve hafifçe sallanır
+                playerCamera.transform.localRotation = hanging
+                    ? Quaternion.Euler(pitch, 0f, 180f + Mathf.Sin(Time.time * 1.7f) * 8f)
+                    : Quaternion.Euler(pitch, 0f, 0f);
                 var lp = playerCamera.transform.localPosition;
                 var holdNow = stats != null ? stats.Hold.Value : Restraint.None;
                 float eye = holdNow == Restraint.Carried ? 1.1f : holdNow == Restraint.Cocooned ? 1.5f : !alive ? 0.4f : (IsCrouching ? 1.0f : 1.6f);
@@ -139,8 +151,18 @@ namespace ForestSurvival
             var hold = stats != null ? stats.Hold.Value : Restraint.None;
             if (hold == Restraint.Carried)
             {
+                Stamina = Mathf.Min(maxStamina, Stamina + staminaRegenPerSecond * 0.35f * Time.deltaTime);
                 FollowCarrier();
                 if (Noise.Value != 0f) Noise.Value = 0f;
+                return;
+            }
+            if (hold == Restraint.Hanging || hold == Restraint.InPit)
+            {
+                // Sunucunun koyduğu yerde sabit kal (asılı / çukur dibinde)
+                cc.enabled = false;
+                verticalVelocity = 0f;
+                if (Noise.Value != 0f) Noise.Value = 0f;
+                Stamina = Mathf.Min(maxStamina, Stamina + staminaRegenPerSecond * 0.5f * Time.deltaTime);
                 return;
             }
             if (!cc.enabled) cc.enabled = true;

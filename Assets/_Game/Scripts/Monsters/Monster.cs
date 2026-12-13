@@ -26,6 +26,7 @@ namespace ForestSurvival
         Vector3 lastPos;
         float animTime;
         Vector3 visualBase;
+        float nextStep;
         Quaternion visualBaseRot;
 
         public override void OnNetworkSpawn()
@@ -115,6 +116,12 @@ namespace ForestSurvival
             float sway = Mathf.Sin(animTime) * 6f * g;
             float lean = Lunging.Value ? 28f : g * 10f;
             visual.localPosition = visualBase + Vector3.up * bob;
+            // Adım tozu
+            if (g > 0.25f && Time.time >= nextStep)
+            {
+                nextStep = Time.time + Mathf.Lerp(0.6f, 0.22f, g);
+                FxManager.EmitAt(FxManager.Burst.Dust, transform.position + transform.right * Random.Range(-0.3f, 0.3f) + Vector3.up * 0.1f);
+            }
             visual.localRotation = visualBaseRot * Quaternion.Euler(lean, 0f, sway);
         }
 
@@ -122,6 +129,20 @@ namespace ForestSurvival
 
         /// <summary>Sunucu: bir oyuncu bu canavara vurdu.</summary>
         public virtual void ServerHit(PlayerStats attacker) { }
+
+        [Rpc(SendTo.Everyone)]
+        protected void BurstRpc(FxManager.Burst kind, Vector3 position, int count)
+        {
+            if (kind == FxManager.Burst.RingAir || kind == FxManager.Burst.RingGround) FxManager.EmitAt(kind, position, count);
+            else FxManager.Emit(kind, position, count);
+            // Yakındaki oyuncunun kamerası titresin
+            var me = NetworkManager.LocalClient?.PlayerObject;
+            if (me != null && kind == FxManager.Burst.RingAir)
+            {
+                float d = Vector3.Distance(me.transform.position, position);
+                if (d < 16f) me.GetComponent<PlayerController>()?.AddShake(0.3f * (1f - d / 16f));
+            }
+        }
 
         [Rpc(SendTo.Everyone)]
         protected void SoundRpc(string id, float volume = 1f)

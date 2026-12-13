@@ -136,10 +136,14 @@ MonoBehaviour:
       MaxSecondsBetweenUpdates: 0
     m_InternalValue: 0
   roamSpeed: 3.2
-  huntSpeed: 6.4
-  carrySpeed: 1.9
-  hitsToDrop: 3
-  stunSeconds: 6
+  huntSpeed: 5.2
+  carrySpeed: 1.6
+  hitsToDrop: 2
+  stunSeconds: 8
+  senseRange: 55
+  trappedGrace: 8
+  downedGrace: 4
+  escapeAt: 14
   roamRadius: 85
   CarryingClient:
     UpdateTraits:

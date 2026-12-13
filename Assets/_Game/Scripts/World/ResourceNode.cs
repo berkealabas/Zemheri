@@ -69,12 +69,15 @@ namespace ForestSurvival
             switch (yields)
             {
                 case ResourceType.Wood:
-                    FxManager.Emit(FxManager.Burst.WoodChips, hitPos, 9, toGatherer * 0.6f);
+                    FxManager.Emit(FxManager.Burst.WoodChips, hitPos, 6, toGatherer * 0.6f);
+                    FxManager.Emit(FxManager.Burst.Bark, hitPos, 5, toGatherer * 0.8f);
+                    FxManager.Emit(FxManager.Burst.Sawdust, hitPos, 14, toGatherer * 0.5f);
                     FxManager.Emit(FxManager.Burst.Leaves, transform.position + Vector3.up * 4.5f, 4);
                     GameAudio.Play("chop", hitPos);
                     break;
                 case ResourceType.Stone:
-                    FxManager.Emit(FxManager.Burst.StoneSparks, hitPos, 10, toGatherer * 0.6f);
+                    FxManager.Emit(FxManager.Burst.StoneSparks, hitPos, 6, toGatherer * 0.6f);
+                    FxManager.Emit(FxManager.Burst.Sparks, hitPos, 12, toGatherer * 0.8f);
                     GameAudio.Play("stone", hitPos);
                     break;
                 default:

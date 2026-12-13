@@ -750607,6 +750607,8 @@ MonoBehaviour:
   maxBuildDistance: 7
   creaturePrefab: {fileID: 7133470372969284939, guid: 1eb25f2be7af12f4384cde9a89f67f07, type: 3}
   bearTrapPrefab: {fileID: 4072554499504025586, guid: bca66aa2adcd73d4bb18cb19c5660f14, type: 3}
+  snarePrefab: {fileID: 7167378097142563487, guid: 649355603bc9d264d9b6189ec4b653d0, type: 3}
+  pitPrefab: {fileID: 2726241269543275937, guid: b3ee99111830cd04081af0638097877c, type: 3}
   listenerPrefab: {fileID: 1338513452544574963, guid: 0a943624961c7b843a680f2dfd5a8049, type: 3}
   carrierPrefab: {fileID: 5453664337822476489, guid: 2bb52be8654fcfe4ebf17015939af0e7, type: 3}
   partPrefabs:
@@ -750821,6 +750823,31 @@ MonoBehaviour:
       MaxSecondsBetweenUpdates: 0
     m_InternalValue: 0
   StatTotalTime:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
+  StatTrapped:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
+  StatCarried:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
+  StatCocooned:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
+  StatRescues:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
+  StatSouls:
     UpdateTraits:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0

@@ -4,7 +4,7 @@ namespace ForestSurvival
 {
     /// <summary>
     /// Kapana yakalanınca kendi başına kurtulma: gidip gelen ibre kırmızı bölgedeyken E'ye bas.
-    /// 4 isabet = kapan açılır. Iska: 5 can + çığlık (canavarlar duyar). Her isabette ibre hızlanır, bölge daralır.
+    /// 3 isabet = kapan açılır. Iska: 5 can + çığlık (canavarlar duyar). Her isabette ibre hızlanır, bölge daralır.
     /// Arkadaşlar yine E basılı tutarak çok daha hızlı açabilir.
     /// </summary>
     public class TrapMinigame : MonoBehaviour
@@ -42,7 +42,7 @@ namespace ForestSurvival
 
         void Restart()
         {
-            hits = 0; speed = 0.9f; zoneWidth = 0.2f; needle = 0f; dir = 1f;
+            hits = 0; speed = 0.75f; zoneWidth = 0.26f; needle = 0f; dir = 1f;
             NewZone();
         }
 
@@ -68,8 +68,8 @@ namespace ForestSurvival
                 if (ok)
                 {
                     hits++;
-                    speed *= 1.25f;
-                    zoneWidth = Mathf.Max(0.09f, zoneWidth * 0.8f);
+                    speed *= 1.15f;
+                    zoneWidth = Mathf.Max(0.14f, zoneWidth * 0.85f);
                     NewZone();
                     GameAudio.Play("click", null, 1f);
                     GameAudio.Play("snap", null, 0.35f, 0.2f);

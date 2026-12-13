@@ -219,6 +219,8 @@ namespace ForestSurvival
                     : p.Hold.Value == Restraint.Cocooned ? $"KOZADA {Mathf.CeilToInt(p.HoldTimeLeft.Value)}sn"
                     : p.Hold.Value == Restraint.Carried ? "TAŞINIYOR!"
                     : p.Hold.Value == Restraint.Trapped ? $"KAPANDA ({Mathf.CeilToInt(p.Health.Value)} can)"
+                    : p.Hold.Value == Restraint.Hanging ? "ASILI KALDI!"
+                    : p.Hold.Value == Restraint.InPit ? "ÇUKURDA!"
                     : p.State.Value == PlayerState.Downed ? $"YERDE {Mathf.CeilToInt(p.DownedTimeLeft.Value)}sn"
                     : $"{Mathf.CeilToInt(p.Health.Value)} can";
                 GUI.Label(new Rect(W - 222, ty + 2, 210, 24), $"{p.DisplayName} ({Names.Of(p.Role.Value)})", small);
@@ -437,7 +439,15 @@ namespace ForestSurvival
             GUI.Label(new Rect(0, 200, W, 40), gm.IsRun ? "Kamyonla ormandan kaçtınız. Ama yol daha bitmedi..." : "Helikopter geldi. Kimse geride kalmadı.", center);
 
             int total = Mathf.RoundToInt(gm.StatTotalTime.Value);
-            string s =
+            string s = gm.IsRun ?
+                $"Kaçış süresi: {total / 60} dk {total % 60} sn\n" +
+                $"Tekrar deneme: {gm.StatRetries.Value}\n" +
+                $"Tuzağa düşme: {gm.StatTrapped.Value}\n" +
+                $"Canavara kapılma: {gm.StatCarried.Value}  ·  Kozaya sarılma: {gm.StatCocooned.Value}\n" +
+                $"Arkadaş kurtarma: {gm.StatRescues.Value}  ·  Ayağa kaldırma: {gm.StatRevives.Value}\n" +
+                $"Yere düşme: {gm.StatDowns.Value}  ·  Ölüm: {gm.StatDeaths.Value}\n" +
+                $"Ruhu kamyona getirilip dirilen: {gm.StatSouls.Value}"
+                :
                 $"Toplam süre: {total / 60} dk {total % 60} sn\n" +
                 $"Tekrar denenen gün: {gm.StatRetries.Value}\n" +
                 $"Ölüm: {gm.StatDeaths.Value}\n" +

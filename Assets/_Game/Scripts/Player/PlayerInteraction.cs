@@ -141,11 +141,14 @@ namespace ForestSurvival
                     }
                     return;
                 }
-                bool trap = held.Hold.Value == Restraint.Trapped;
                 int pct = Mathf.RoundToInt(held.ReleaseProgress.Value * 100f);
-                Prompt = trap
-                    ? $"E (basılı): Kapanı aç — iki kişiyle çok daha hızlı  ({pct}%, {held.Rescuers.Value} kişi)"
-                    : $"E (basılı): Kozayı yırt  ({pct}%)  ·  {Mathf.CeilToInt(held.HoldTimeLeft.Value)} sn kaldı";
+                Prompt = held.Hold.Value switch
+                {
+                    Restraint.Trapped => $"E (basılı): Kapanı aç — iki kişiyle çok daha hızlı  ({pct}%, {held.Rescuers.Value} kişi)",
+                    Restraint.Hanging => $"E (basılı): İpi kes  ({pct}%)",
+                    Restraint.InPit => $"E (basılı): Yukarı çek  ({pct}%)",
+                    _ => $"E (basılı): Kozayı yırt  ({pct}%)  ·  {Mathf.CeilToInt(held.HoldTimeLeft.Value)} sn kaldı"
+                };
                 if (GameInput.InteractHeld() && Time.time >= nextRescueTick)
                 {
                     nextRescueTick = Time.time + 0.1f;
@@ -264,12 +267,32 @@ namespace ForestSurvival
                     Prompt = $"KAPANDASIN!  Arkadaşların E ile açabilir ({Mathf.RoundToInt(stats.ReleaseProgress.Value * 100f)}%)";
                     break;
                 case Restraint.Carried:
-                    Prompt = "TAŞINIYORSUN!  Space / E / Sol tık'a hızlı bas: ÇIRPIN!";
+                    Prompt = controller.Stamina >= 4f
+                        ? "TAŞINIYORSUN!  Space / E / Sol tık'a hızlı bas: ÇIRPIN! (dayanıklılık harcar)"
+                        : "TAŞINIYORSUN!  Gücün kalmadı, biraz bekle...";
                     if ((GameInput.JumpDown() || GameInput.InteractDown() || GameInput.PrimaryDown()) && Time.time >= nextStruggle)
                     {
                         nextStruggle = Time.time + 0.07f;
-                        stats.StruggleRpc();
-                        controller.AddShake(0.08f);
+                        float strength = controller.Stamina / controller.maxStamina;
+                        if (controller.SpendStamina(4f))
+                        {
+                            stats.StruggleRpc(strength);
+                            controller.AddShake(0.05f + 0.1f * strength);
+                        }
+                    }
+                    break;
+                case Restraint.Hanging:
+                    Prompt = $"BAŞ AŞAĞI ASILDIN!  Arkadaşın E ile ipi kesmeli · ip {Mathf.CeilToInt(stats.HoldTimeLeft.Value)} sn sonra kopar";
+                    break;
+                case Restraint.InPit:
+                    Prompt = controller.Stamina >= 8f
+                        ? $"ÇUKURDASIN!  Space'e bas: tırman ({Mathf.RoundToInt(stats.ReleaseProgress.Value * 100f)}%) · arkadaşın E ile çekebilir"
+                        : "ÇUKURDASIN!  Gücün kalmadı, biraz soluklan...";
+                    if (GameInput.JumpDown() && Time.time >= nextStruggle)
+                    {
+                        nextStruggle = Time.time + 0.12f;
+                        float strength = controller.Stamina / controller.maxStamina;
+                        if (controller.SpendStamina(8f)) { stats.ClimbRpc(0.4f + 0.6f * strength); controller.AddShake(0.08f); }
                     }
                     break;
                 case Restraint.Cocooned:

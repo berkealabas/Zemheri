@@ -97,6 +97,15 @@ namespace ForestSurvival
             return null;
         }
 
+        float nextWisp;
+        void LateUpdate()
+        {
+            // Ruh: parlayan iz bırakır ve hafifçe nabız gibi atar
+            if (!IsSpawned || !IsSoul || Time.time < nextWisp) return;
+            nextWisp = Time.time + 0.07f;
+            FxManager.Emit(FxManager.Burst.Wisp, transform.position, 1);
+        }
+
         void FixedUpdate()
         {
             if (!IsSpawned || !IsOwner || rb.isKinematic) return;

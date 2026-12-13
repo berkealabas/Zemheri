@@ -167,11 +167,14 @@ MonoBehaviour:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0
     m_InternalValue: 0
-  wanderSpeed: 1.5
-  investigateSpeed: 4.2
-  lungeSpeed: 9.5
-  lungeDistance: 14
-  killRange: 1.5
+  wanderSpeed: 1.4
+  investigateSpeed: 3
+  lungeSpeed: 7.5
+  lungeDistance: 9
+  lungeDuration: 1.3
+  windup: 0.9
+  lungeCooldown: 4
+  killRange: 1.3
   touchRange: 0.9
   wanderRadius: 28
 --- !u!136 &5638935280892799945

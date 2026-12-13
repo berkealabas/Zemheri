@@ -42,6 +42,16 @@ namespace ForestSurvival
                 if (partVisuals[i] != null) partVisuals[i].SetActive((Installed.Value & (1 << i)) != 0);
         }
 
+        float nextExhaust;
+        void Update()
+        {
+            // Hazır kamyon: egzozdan duman tüter, motor çalışıyor hissi
+            if (!IsSpawned || !Complete || Time.time < nextExhaust) return;
+            nextExhaust = Time.time + 0.25f;
+            var rear = transform.position + transform.forward * 2.4f + transform.right * 0.6f + Vector3.up * 0.5f; // modelin önü -Z, arkası +Z
+            FxManager.EmitAt(FxManager.Burst.Smoke, rear);
+        }
+
         public bool InRange(Vector3 pos)
         {
             var a = pos - transform.position; a.y = 0f;
@@ -66,7 +76,8 @@ namespace ForestSurvival
         {
             GameAudio.Play("build", transform.position, 1f);
             GameAudio.Play("pickup", transform.position, 1f);
-            FxManager.Emit(FxManager.Burst.StoneSparks, transform.position + Vector3.up * 1.5f, 20);
+            FxManager.Emit(FxManager.Burst.Sparks, transform.position + Vector3.up * 1.5f, 30);
+            FxManager.Emit(FxManager.Burst.Smoke, transform.position + Vector3.up * 1.5f, 5);
             FxManager.Float(transform.position + Vector3.up * 3f, $"{part} takıldı! ({done}/{total})", new Color(0.6f, 1f, 0.6f));
             GameHUD.Toast(done >= total ? "Kamyon hazır! Herkes kamyonun yanına!" : $"{part} takıldı. {total - done} parça kaldı.");
         }

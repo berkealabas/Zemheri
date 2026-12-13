@@ -61,6 +61,8 @@ namespace ForestSurvival
                 string status; Color c; bool urgent = true;
                 if (p.Hold.Value == Restraint.Cocooned) { status = $"KOZADA {Mathf.CeilToInt(p.HoldTimeLeft.Value)} sn"; c = Cocoon; }
                 else if (p.Hold.Value == Restraint.Carried) { status = "TAŞINIYOR!"; c = Danger; }
+                else if (p.Hold.Value == Restraint.Hanging) { status = $"ASILI! ipi kes ({Mathf.CeilToInt(p.HoldTimeLeft.Value)} sn)"; c = Warn; }
+                else if (p.Hold.Value == Restraint.InPit) { status = "ÇUKURDA! yukarı çek"; c = Warn; }
                 else if (p.Hold.Value == Restraint.Trapped) { status = p.State.Value == PlayerState.Downed ? $"KAPANDA, YERDE {Mathf.CeilToInt(p.DownedTimeLeft.Value)} sn" : "KAPANDA!"; c = Warn; }
                 else if (p.State.Value == PlayerState.Downed) { status = $"YERDE {Mathf.CeilToInt(p.DownedTimeLeft.Value)} sn"; c = Danger; }
                 else { status = ""; c = Friend; urgent = false; }
@@ -81,11 +83,42 @@ namespace ForestSurvival
                     Draw(cam, l.transform.position + Vector3.up * 0.9f, l.partName.ToUpperInvariant(), l.IsCarried ? "taşınıyor" : "", Part, false);
             }
 
+            DrawNoiseMeter(nm);
+
             // Kamyon
             var t = Truck.Instance;
             if (t != null && gm.IsRun)
                 Draw(cam, t.transform.position + Vector3.up * 3f, "KAMYON", t.Complete ? "HAZIR - herkes buraya!" : $"{t.InstalledCount}/{t.requiredParts.Length} parça", TruckCol, t.Complete);
 
+            GUI.color = Color.white;
+        }
+
+        /// <summary>Ne kadar ses çıkarıyorsun: artı işaretinin altında küçük dalgalar.</summary>
+        void DrawNoiseMeter(Unity.Netcode.NetworkManager nm)
+        {
+            var me = nm.LocalClient?.PlayerObject;
+            var ctrl = me != null ? me.GetComponent<PlayerController>() : null;
+            var st = me != null ? me.GetComponent<PlayerStats>() : null;
+            if (ctrl == null || st == null || !st.IsAlive) return;
+            float n = ctrl.Noise.Value;
+            float s = Screen.height / 1080f;
+            var c = new Vector2(Screen.width / 2f, Screen.height / 2f + 42f * s);
+            int bars = n <= 0.02f ? 0 : n < 0.2f ? 1 : n < 0.6f ? 2 : 3;
+            for (int i = 0; i < 3; i++)
+            {
+                bool on = i < bars;
+                var col = bars == 3 ? new Color(1f, 0.35f, 0.3f) : bars == 2 ? new Color(1f, 0.8f, 0.3f) : new Color(0.6f, 1f, 0.6f);
+                GUI.color = on ? new Color(col.r, col.g, col.b, 0.9f) : new Color(1f, 1f, 1f, 0.15f);
+                float w = (10 + i * 8) * s, h = (4 + i * 3) * s;
+                GUI.DrawTexture(new Rect(c.x - w / 2f, c.y + i * 7f * s, w, h), dot);
+            }
+            if (bars == 3)
+            {
+                var stl = new GUIStyle { font = font, fontSize = Mathf.RoundToInt(16 * s), alignment = TextAnchor.UpperCenter };
+                stl.normal.textColor = new Color(1f, 0.4f, 0.35f, 0.9f);
+                GUI.color = Color.white;
+                GUI.Label(new Rect(c.x - 100 * s, c.y + 24 * s, 200 * s, 20 * s), "GÜRÜLTÜ", stl);
+            }
             GUI.color = Color.white;
         }
 

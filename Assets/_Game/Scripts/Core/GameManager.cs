@@ -40,6 +40,8 @@ namespace ForestSurvival
 
         [Header("Kaçış turu")]
         public NetworkObject bearTrapPrefab;
+        public NetworkObject snarePrefab;
+        public NetworkObject pitPrefab;
         public NetworkObject listenerPrefab;
         public NetworkObject carrierPrefab;
         public NetworkObject[] partPrefabs;
@@ -69,6 +71,11 @@ namespace ForestSurvival
         public NetworkVariable<int> StatGathered = new(0);
         public NetworkVariable<int> StatBuilt = new(0);
         public NetworkVariable<float> StatTotalTime = new(0f);
+        public NetworkVariable<int> StatTrapped = new(0);
+        public NetworkVariable<int> StatCarried = new(0);
+        public NetworkVariable<int> StatCocooned = new(0);
+        public NetworkVariable<int> StatRescues = new(0);
+        public NetworkVariable<int> StatSouls = new(0);
 
         [Header("Kampta toplanma")]
         public float campRadius = 9f;
@@ -111,6 +118,7 @@ namespace ForestSurvival
             StatDeaths.Value = StatDowns.Value = StatRevives.Value = StatRetries.Value = 0;
             StatGathered.Value = StatBuilt.Value = 0;
             StatTotalTime.Value = 0;
+            StatTrapped.Value = StatCarried.Value = StatCocooned.Value = StatRescues.Value = StatSouls.Value = 0;
             DayIndex.Value = 0;
             TeamInventory.Instance.ResetToStart();
             BeginDay(false);
@@ -372,6 +380,20 @@ namespace ForestSurvival
             drinksToday.TryGetValue(clientId, out var d) ? d : 0;
 
         public void ReportDowned() { if (IsServer) StatDowns.Value++; }
+
+        /// <summary>Sunucu: kaçış turu istatistikleri (trap, carried, cocoon, rescue, soul).</summary>
+        public void ReportStat(string what)
+        {
+            if (!IsServer) return;
+            switch (what)
+            {
+                case "trap": StatTrapped.Value++; break;
+                case "carried": StatCarried.Value++; break;
+                case "cocoon": StatCocooned.Value++; break;
+                case "rescue": StatRescues.Value++; break;
+                case "soul": StatSouls.Value++; break;
+            }
+        }
         public void ReportRevived() { if (IsServer) StatRevives.Value++; }
         public void ReportDied() { if (IsServer) StatDeaths.Value++; }
 
@@ -498,8 +520,23 @@ namespace ForestSurvival
                     pos.y = Ground(pos);
                 }
                 else pos = RandomSpot(trapSpots, safeRadius, runAreaRadius, truckPos, safeRadius, 3f);
+                // Tür: %55 ayı kapanı, %25 ip tuzağı (ağaç dibinde), %20 çukur
+                float roll = Random.value;
+                var prefab = bearTrapPrefab;
+                if (roll > 0.8f && pitPrefab != null) prefab = pitPrefab;
+                else if (roll > 0.55f && snarePrefab != null)
+                {
+                    prefab = snarePrefab;
+                    var tree = NearestTree(pos, 25f);
+                    if (tree.HasValue)
+                    {
+                        var off = Random.insideUnitCircle.normalized * 1.3f;
+                        pos = tree.Value + new Vector3(off.x, 0, off.y);
+                        pos.y = Ground(pos);
+                    }
+                }
                 trapSpots.Add(pos);
-                var no = Instantiate(bearTrapPrefab, pos + Vector3.up * 0.02f, Quaternion.Euler(0, Random.Range(0f, 360f), 0));
+                var no = Instantiate(prefab, pos + Vector3.up * 0.02f, Quaternion.Euler(0, Random.Range(0f, 360f), 0));
                 no.Spawn(true);
             }
 
@@ -527,6 +564,18 @@ namespace ForestSurvival
             if (log != null) log.SoulOf.Value = p.OwnerClientId;
             no.Spawn(true);
             AnnounceRpc($"{p.DisplayName} öldü! Ruhunu kamyona götürürseniz dirilir.");
+        }
+
+        static Vector3? NearestTree(Vector3 p, float maxDist)
+        {
+            Vector3? best = null; float bd = maxDist;
+            foreach (var n in Object.FindObjectsByType<ResourceNode>())
+            {
+                if (n.yields != ResourceType.Wood || n.IsDepleted) continue;
+                var d = n.transform.position - p; d.y = 0;
+                if (d.magnitude < bd) { bd = d.magnitude; best = n.transform.position; }
+            }
+            return best;
         }
 
         static float Ground(Vector3 p)
@@ -628,6 +677,7 @@ namespace ForestSurvival
                                 var spot = truck.transform.position + truck.transform.right * 3f;
                                 spot.y = Ground(spot) + 0.2f;
                                 p.ServerRespawn(spot, 50f);
+                                StatSouls.Value++;
                                 AnnounceRpc($"{p.DisplayName} dirildi!");
                             }
                         log.NetworkObject.Despawn(true);

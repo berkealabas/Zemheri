@@ -123,7 +123,7 @@ namespace ForestSurvival
             // Temas: atılırken/araştırırken yakındaki oyuncuyu, her durumda değeni yere serer
             foreach (var p in PlayerStats.All)
             {
-                if (p == null || !p.IsAlive || p.Hold.Value == Restraint.Carried || p.Hold.Value == Restraint.Cocooned) continue;
+                if (p == null || !p.IsAlive || p.Hold.Value == Restraint.Carried || p.Hold.Value == Restraint.Cocooned || p.Hold.Value == Restraint.Hanging) continue;
                 float d = Flat(p.transform.position - transform.position).magnitude;
                 bool hunting = state == State.Lunge;
                 if (d <= touchRange || (hunting && d <= killRange))
@@ -207,6 +207,7 @@ namespace ForestSurvival
             {
                 // Önce durup çığlık atar: oyuncunun kaçmak için ~1 saniyesi var
                 SoundRpc("shriek", 1f);
+                BurstRpc(FxManager.Burst.RingAir, transform.position + Vector3.up * 2.4f, 2);
                 state = State.Windup;
                 Lunging.Value = true;
             }
@@ -221,6 +222,7 @@ namespace ForestSurvival
         void Kill(PlayerStats p)
         {
             p.Damage(9999f);
+            BurstRpc(FxManager.Burst.Blood, p.transform.position + Vector3.up * 1.2f, 25);
             p.ToastFromServer("Dinleyen seni duydu!");
             SoundRpc("growl", 1f);
             Lunging.Value = false;

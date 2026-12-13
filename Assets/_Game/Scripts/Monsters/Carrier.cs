@@ -11,10 +11,14 @@ namespace ForestSurvival
     public class Carrier : Monster
     {
         public float roamSpeed = 3.2f;
-        public float huntSpeed = 6.4f;
-        public float carrySpeed = 1.9f;
-        public int hitsToDrop = 3;
-        public float stunSeconds = 6f;
+        public float huntSpeed = 5.2f;
+        public float carrySpeed = 1.6f;
+        public int hitsToDrop = 2;
+        public float stunSeconds = 8f;
+        [Tooltip("Kaç metreden av sezebilir")] public float senseRange = 55f;
+        [Tooltip("Kapana yakalanan oyuncuya ancak bu kadar saniye sonra yönelir (kurtulma fırsatı)")] public float trappedGrace = 8f;
+        [Tooltip("Yere düşene ancak bu kadar saniye sonra yönelir")] public float downedGrace = 4f;
+        [Tooltip("Çırpınma bu değere ulaşınca sırttaki oyuncu kurtulur")] public float escapeAt = 14f;
         public float roamRadius = 85f;
 
         /// <summary>Taşıdığı oyuncunun ClientId'si (yoksa ulong.MaxValue). İstemciler oyuncuyu sırta bu sayede oturtur.</summary>
@@ -27,6 +31,7 @@ namespace ForestSurvival
         PlayerStats target;
         float stateTime;
         float struggle;
+        float escapeMeter;
         float nextSearch;
         float nextGrowl;
 
@@ -104,15 +109,15 @@ namespace ForestSurvival
         }
 
         bool Grabbable(PlayerStats p) =>
-            p != null && p.State.Value != PlayerState.Dead &&
-            (p.State.Value == PlayerState.Downed || p.Hold.Value == Restraint.Trapped) &&
-            p.Hold.Value != Restraint.Carried && p.Hold.Value != Restraint.Cocooned;
+            p != null && p.State.Value != PlayerState.Dead && Time.time >= p.GrabImmuneUntil &&
+            ((p.Hold.Value == Restraint.Trapped && Time.time - p.HoldSince >= trappedGrace) ||
+             (p.Hold.Value == Restraint.None && p.State.Value == PlayerState.Downed && Time.time - p.DownedSince >= downedGrace));
 
         void SearchPrey()
         {
             if (Time.time < nextSearch) return;
             nextSearch = Time.time + 0.5f;
-            PlayerStats best = null; float bestD = 120f;
+            PlayerStats best = null; float bestD = senseRange;
             foreach (var p in PlayerStats.All)
             {
                 if (!Grabbable(p) || AnyOtherTargets(this, p)) continue;
@@ -133,9 +138,11 @@ namespace ForestSurvival
             CarryingClient.Value = p.OwnerClientId;
             Hits.Value = 0;
             struggle = 0f;
+            escapeMeter = 0f;
             state = State.Carry;
             stateTime = 0f;
             AnnounceRpc($"Taşıyıcı {p.DisplayName} oyuncusunu kaptı! Peşine düşün, vurun!");
+            BurstRpc(FxManager.Burst.Dust, p.transform.position + Vector3.up * 0.3f, 12);
             SoundRpc("growl", 1f);
         }
 
@@ -157,7 +164,18 @@ namespace ForestSurvival
         }
 
         /// <summary>Sunucu: sırttaki oyuncu çırpındı.</summary>
-        public void ServerStruggle() { if (state == State.Carry) struggle = Mathf.Min(10f, struggle + 1f); }
+        /// <summary>Sunucu: sırttaki oyuncu çırpındı. strength = oyuncunun dayanıklılık oranı.</summary>
+        public void ServerStruggle(float strength)
+        {
+            if (state != State.Carry) return;
+            struggle = Mathf.Min(10f, struggle + strength);
+            escapeMeter += strength;
+            if (escapeMeter >= escapeAt && target != null)
+            {
+                AnnounceRpc($"{target.DisplayName} çırpınarak kurtuldu!");
+                Drop();
+            }
+        }
 
         public override void ServerHit(PlayerStats attacker)
         {
@@ -182,7 +200,9 @@ namespace ForestSurvival
         [Rpc(SendTo.Everyone)]
         void HitFxRpc()
         {
-            FxManager.Emit(FxManager.Burst.Dust, transform.position + Vector3.up * 1.4f, 10);
+            FxManager.Emit(FxManager.Burst.Dust, transform.position + Vector3.up * 1.4f, 6);
+            FxManager.Emit(FxManager.Burst.Blood, transform.position + Vector3.up * 1.5f, 16);
+            FxManager.Emit(FxManager.Burst.Leaves, transform.position + Vector3.up * 1.8f, 8); // yosun
             GameAudio.Play("chop", transform.position + Vector3.up * 1.4f, 1f);
             if (visual != null) FxManager.Shake(visual, 8f, 0.25f);
         }
