@@ -163,7 +163,7 @@ namespace ForestSurvival
             switch (Hold.Value)
             {
                 case Restraint.Trapped:
-                    if (IsAlive) Damage(1.2f * dt);
+                    if (IsAlive) Damage(2f * dt);
                     screamTimer -= dt;
                     if (screamTimer <= 0f && State.Value != PlayerState.Dead)
                     {
@@ -192,7 +192,7 @@ namespace ForestSurvival
             if (Rescuers.Value != n) Rescuers.Value = n;
 
             float rate = 0f;
-            if (Hold.Value == Restraint.Trapped) rate = n >= 2 ? 1f / 2f : n == 1 ? 1f / 6f : self && IsAlive ? 1f / 15f : 0f;
+            if (Hold.Value == Restraint.Trapped) rate = n >= 2 ? 1f / 2f : n == 1 ? 1f / 6f : 0f;
             else if (Hold.Value == Restraint.Cocooned) rate = n >= 1 ? 1f / (n >= 2 ? 1.5f : 3f) : 0f;
 
             if (rate > 0f)
@@ -200,8 +200,8 @@ namespace ForestSurvival
                 ReleaseProgress.Value = Mathf.Min(1f, ReleaseProgress.Value + rate * dt);
                 if (ReleaseProgress.Value >= 1f) ServerFree();
             }
-            else if (ReleaseProgress.Value > 0f)
-                ReleaseProgress.Value = Mathf.Max(0f, ReleaseProgress.Value - dt * 0.15f);
+            else if (ReleaseProgress.Value > 0f && Hold.Value == Restraint.Cocooned)
+                ReleaseProgress.Value = Mathf.Max(0f, ReleaseProgress.Value - dt * 0.15f); // koza: bırakılırsa yavaşça geri örülür
         }
 
         /// <summary>Sunucu: bir oyuncu (ya da kendisi) kurtarma tuşuna basılı tutuyor.</summary>
@@ -296,6 +296,28 @@ namespace ForestSurvival
         {
             GameAudio.Play("snap", transform.position, 0.5f, 0.1f);
             FxManager.Float(transform.position + Vector3.up * 2f, msg, new Color(0.6f, 1f, 0.6f));
+        }
+
+        float nextSkill;
+
+        /// <summary>Sahip: kapan mini oyununda E'ye bastı. Başarı ilerletir; ıska can ve gürültüye mal olur.</summary>
+        [Rpc(SendTo.Server)]
+        public void SkillCheckRpc(bool success)
+        {
+            if (Hold.Value != Restraint.Trapped || !IsAlive || Time.time < nextSkill) return;
+            nextSkill = Time.time + 0.3f;
+            if (success)
+            {
+                ReleaseProgress.Value = Mathf.Min(1f, ReleaseProgress.Value + 0.25f);
+                if (ReleaseProgress.Value >= 1f) ServerFree();
+            }
+            else
+            {
+                ReleaseProgress.Value = Mathf.Max(0f, ReleaseProgress.Value - 0.1f);
+                Damage(5f);
+                NoiseEvents.Emit(transform.position, 30f, this);
+                ScreamRpc();
+            }
         }
 
         /// <summary>Sahip: taşınırken çırpınma.</summary>

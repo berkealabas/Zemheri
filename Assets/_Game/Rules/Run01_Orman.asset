@@ -23,7 +23,7 @@ MonoBehaviour:
   deadline: 1
   nightAcidRain: 0
   acidDamagePerSecond: 5
-  thirstMultiplier: 0.5
+  thirstMultiplier: 0
   waterSourcesDry: 0
   noiseThreshold: 0
   gatherMultiplier: 1

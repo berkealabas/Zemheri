@@ -23,7 +23,7 @@ namespace ForestSurvival
         public float touchRange = 0.9f;
         public float wanderRadius = 28f;
 
-        enum State { Wander, Investigate, Windup, Lunge, Sniff, Rest }
+        enum State { Wander, Investigate, Windup, Lunge, Sniff, Search, Rest }
         State state;
         Vector3 goal;
         float stateTime;
@@ -31,6 +31,9 @@ namespace ForestSurvival
         float nextListen;
         float nextGrowl;
         float nextLungeAllowed;
+        Vector3 lastHeardPos;
+        int searchLeft;
+        float lastHeardAt;
 
         public override void OnNetworkSpawn()
         {
@@ -68,8 +71,16 @@ namespace ForestSurvival
                     break;
 
                 case State.Investigate:
-                    if (MoveTowards(goal, investigateSpeed * NightMult, 1.2f)) { state = State.Sniff; stateTime = 0f; }
-                    if (stateTime > 15f) PickWander();
+                    if (MoveTowards(goal, investigateSpeed * NightMult, 1.2f) || Time.time - lastHeardAt > 6f) BeginSearch();
+                    break;
+
+                case State.Search:
+                    // İzini kaybetti: son duyduğu yerin çevresinde birkaç noktayı koklar, sonra vazgeçer
+                    if (MoveTowards(goal, 1.8f, 0.8f) || stateTime > 6f)
+                    {
+                        if (--searchLeft <= 0) { SoundRpc("growl", 0.5f); PickWander(); }
+                        else { state = State.Sniff; stateTime = 0f; }
+                    }
                     break;
 
                 case State.Windup:
@@ -83,6 +94,7 @@ namespace ForestSurvival
                     {
                         Lunging.Value = false;
                         nextLungeAllowed = Time.time + lungeCooldown;
+                        searchLeft = 3;
                         state = State.Sniff; stateTime = 0f;
                     }
                     break;
@@ -90,7 +102,11 @@ namespace ForestSurvival
                 case State.Sniff:
                     SetGait(0f);
                     transform.Rotate(0f, 60f * Time.deltaTime, 0f);
-                    if (stateTime > 3f) PickWander();
+                    if (stateTime > 1.8f)
+                    {
+                        if (searchLeft > 0) NextSearchPoint();
+                        else BeginSearch();
+                    }
                     break;
 
                 case State.Rest:
@@ -120,6 +136,36 @@ namespace ForestSurvival
 
         static Vector3 Flat(Vector3 v) { v.y = 0f; return v; }
 
+        void BeginSearch()
+        {
+            searchLeft = 3;
+            NextSearchPoint();
+        }
+
+        void NextSearchPoint()
+        {
+            var r = Random.insideUnitCircle * 6f;
+            goal = lastHeardPos + new Vector3(r.x, 0f, r.y);
+            state = State.Search;
+            stateTime = 0f;
+            Lunging.Value = false;
+        }
+
+        /// <summary>Arada ağaç/kaya varsa ses boğulur (duyulma mesafesi yarıya iner).</summary>
+        bool Occluded(Vector3 target)
+        {
+            var from = transform.position + Vector3.up * 2.2f;
+            var to = target + Vector3.up * 1.0f;
+            foreach (var h in Physics.RaycastAll(from, (to - from).normalized, Vector3.Distance(from, to), ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (h.collider is TerrainCollider) continue;
+                if (h.collider.GetComponentInParent<PlayerStats>() != null || h.collider.GetComponentInParent<Monster>() != null) continue;
+                if (h.collider.attachedRigidbody != null && !h.collider.attachedRigidbody.isKinematic) continue;
+                return true;
+            }
+            return false;
+        }
+
         void Listen()
         {
             float bestScore = 0f;
@@ -134,6 +180,7 @@ namespace ForestSurvival
                 if (r <= 0.5f) continue;
                 float d = Flat(p.transform.position - transform.position).magnitude;
                 if (d > r) continue;
+                if (d > 3f && Occluded(p.transform.position)) { r *= 0.5f; if (d > r) continue; }
                 float score = r - d;
                 if (score > bestScore) { bestScore = score; bestPos = p.transform.position; heard = true; }
             }
@@ -143,7 +190,9 @@ namespace ForestSurvival
             {
                 if (s.time <= lastHeardTime) continue;
                 float d = Flat(s.position - transform.position).magnitude;
-                if (d > s.radius) continue;
+                float rad = s.radius;
+                if (d > 3f && Occluded(s.position)) rad *= 0.6f;
+                if (d > rad) continue;
                 float score = s.radius - d + 5f;
                 if (score > bestScore) { bestScore = score; bestPos = s.position; heard = true; }
             }
@@ -151,6 +200,8 @@ namespace ForestSurvival
             if (!heard) return;
 
             goal = bestPos;
+            lastHeardPos = bestPos;
+            lastHeardAt = Time.time;
             float dist = Flat(bestPos - transform.position).magnitude;
             if (dist <= lungeDistance && Time.time >= nextLungeAllowed)
             {

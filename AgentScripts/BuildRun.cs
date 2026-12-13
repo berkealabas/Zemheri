@@ -176,7 +176,7 @@ public static class BuildRun
         r.nightDurationOverride = 240f;
         r.trapCount = 18; r.listenerCount = 2; r.carrierCount = 1;
         r.nightAcidRain = false; r.noiseThreshold = 0f; r.waterSourcesDry = false; r.darknessHurts = false;
-        r.thirstMultiplier = 0.5f;
+        r.thirstMultiplier = 0f; // kaçış turunda susuzluk yok
         r.gravityMultiplier = 1f;
         EditorUtility.SetDirty(r);
         return r;

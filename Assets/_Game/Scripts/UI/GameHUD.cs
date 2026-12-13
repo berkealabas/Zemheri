@@ -202,7 +202,7 @@ namespace ForestSurvival
 
             // Sağ: depo
             var inv = TeamInventory.Instance;
-            if (inv != null)
+            if (inv != null && !gm.IsRun)
             {
                 Fill(new Rect(W - 230, 100, 220, 150), new Color(0, 0, 0, 0.55f));
                 GUI.Label(new Rect(W - 220, 104, 200, 30), "Takım deposu", normal);
@@ -211,16 +211,16 @@ namespace ForestSurvival
             }
 
             // Sağ: takım
-            float ty = 260;
+            float ty = gm.IsRun ? 100 : 260;
             foreach (var p in PlayerStats.All)
             {
                 Fill(new Rect(W - 230, ty, 220, 50), new Color(0, 0, 0, 0.45f));
-                string st = p.State.Value switch
-                {
-                    PlayerState.Downed => $"YERDE {Mathf.CeilToInt(p.DownedTimeLeft.Value)}sn",
-                    PlayerState.Dead => "ÖLDÜ",
-                    _ => $"{Mathf.CeilToInt(p.Health.Value)} can"
-                };
+                string st = p.State.Value == PlayerState.Dead ? "ÖLDÜ (ruhu kamyona)"
+                    : p.Hold.Value == Restraint.Cocooned ? $"KOZADA {Mathf.CeilToInt(p.HoldTimeLeft.Value)}sn"
+                    : p.Hold.Value == Restraint.Carried ? "TAŞINIYOR!"
+                    : p.Hold.Value == Restraint.Trapped ? $"KAPANDA ({Mathf.CeilToInt(p.Health.Value)} can)"
+                    : p.State.Value == PlayerState.Downed ? $"YERDE {Mathf.CeilToInt(p.DownedTimeLeft.Value)}sn"
+                    : $"{Mathf.CeilToInt(p.Health.Value)} can";
                 GUI.Label(new Rect(W - 222, ty + 2, 210, 24), $"{p.DisplayName} ({Names.Of(p.Role.Value)})", small);
                 GUI.Label(new Rect(W - 222, ty + 24, 210, 24), st, small);
                 ty += 56;
@@ -229,15 +229,16 @@ namespace ForestSurvival
             // Sol alt: kendi çubuklarım
             if (stats != null)
             {
-                Bar(new Rect(20, H - 130, 320, 26), stats.Health.Value / PlayerStats.MaxHealth, new Color(0.8f, 0.2f, 0.2f), $"Can {Mathf.CeilToInt(stats.Health.Value)}");
-                Bar(new Rect(20, H - 98, 320, 26), stats.Thirst.Value / PlayerStats.MaxThirst, new Color(0.2f, 0.5f, 0.9f), $"Su {Mathf.CeilToInt(stats.Thirst.Value)}");
+                Bar(new Rect(20, H - (gm.IsRun ? 98 : 130), 320, 26), stats.Health.Value / PlayerStats.MaxHealth, new Color(0.8f, 0.2f, 0.2f), $"Can {Mathf.CeilToInt(stats.Health.Value)}");
+                if (!gm.IsRun)
+                    Bar(new Rect(20, H - 98, 320, 26), stats.Thirst.Value / PlayerStats.MaxThirst, new Color(0.2f, 0.5f, 0.9f), $"Su {Mathf.CeilToInt(stats.Thirst.Value)}");
                 if (ctrl != null)
                     Bar(new Rect(20, H - 66, 320, 26), ctrl.Stamina / ctrl.maxStamina, new Color(0.9f, 0.8f, 0.2f), "Dayanıklılık");
 
                 string warn = "";
                 if (gm.IsNight && rule != null && rule.nightAcidRain && !stats.Sheltered.Value) warn = "ASİT YAĞMURU! Çatı altına gir!";
                 else if (gm.IsNight && rule != null && rule.darknessHurts && stats.InDarkness.Value) warn = "KARANLIK! Işığa dön!";
-                else if (stats.Thirst.Value <= 0f) warn = "Susuzluktan can kaybediyorsun! (F: su iç)";
+                else if (!gm.IsRun && stats.Thirst.Value <= 0f) warn = "Susuzluktan can kaybediyorsun! (F: su iç)";
                 if (warn != "")
                 {
                     var old = GUI.color; GUI.color = new Color(1f, 0.4f, 0.3f);
@@ -335,8 +336,9 @@ namespace ForestSurvival
             if (showHelp)
             {
                 Fill(new Rect(10, 188, 400, 250), Panel);
-                GUI.Label(new Rect(20, 194, 380, 240),
-                    "WASD: yürü, Shift: koş\nBoşluk: zıpla, Ctrl/C: çömel (sessiz)\nE (basılı): topla / kaldır / su doldur\nF: su iç, G: yemek ye\n1: Çatı, 2: Meşale, 3: Su Arıtıcı\nR: döndür, Q: inşayı iptal\nEsc: imleci serbest bırak\nH: bu yardımı gizle" +
+                GUI.Label(new Rect(20, 194, 380, 240), gm.IsRun
+                    ? "WASD: yürü, Shift: koş (GÜRÜLTÜ!)\nCtrl/C: eğil: sessiz, kapanları uzaktan görürsün\nBoşluk: zıpla\nE: al / bırak · E basılı: arkadaşı kurtar\nSol tık: fırlat / canavara vur\nAğaç ve kaya arkası sesini boğar\nEsc: imleç · H: bu yardımı gizle"
+                    : "WASD: yürü, Shift: koş\nBoşluk: zıpla, Ctrl/C: çömel (sessiz)\nE (basılı): topla / kaldır / su doldur\nF: su iç, G: yemek ye\n1: Çatı, 2: Meşale, 3: Su Arıtıcı\nR: döndür, Q: inşayı iptal\nEsc: imleci serbest bırak\nH: bu yardımı gizle" +
                     (nm.IsServer ? "\nF8 (host): evreyi atla (test)" : ""), small);
             }
             else GUI.Label(new Rect(14, 186, 300, 24), "H: kontroller", small);

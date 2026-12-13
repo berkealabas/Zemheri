@@ -31,7 +31,7 @@ namespace ForestSurvival
         Vector3 ghostPos;
         ToolViewModel tool;
         Log helpingLog;
-        float nextRescueTick, nextStruggle, nextAttack;
+        float nextRescueTick, nextStruggle, nextAttack, nextGrab;
 
         void Awake()
         {
@@ -92,8 +92,8 @@ namespace ForestSurvival
                 SetBuildMode(null);
                 bool heavy = carrying.IsBig && carrying.Helpers.Value == 0;
                 Prompt = (heavy ? "ÇOK AĞIR! Biri yardım etsin  ·  " : "") + "E: bırak  ·  Sol tık: fırlat  ·  Odun yığınına götür";
-                if (GameInput.InteractDown()) carrying.Drop(Vector3.zero);
-                else if (GameInput.PrimaryDown()) carrying.Drop(controller.Cam.transform.forward);
+                if (GameInput.InteractDown()) { carrying.Drop(Vector3.zero); nextGrab = Time.time + 0.6f; }
+                else if (GameInput.PrimaryDown()) { carrying.Drop(controller.Cam.transform.forward); nextGrab = Time.time + 1.2f; }
                 return;
             }
             // Başkasının büyük kütüğüne yardım ediyorsa
@@ -104,15 +104,19 @@ namespace ForestSurvival
                 return;
             }
 
-            HandleBuildInput();
+            if (!gm.IsRun) HandleBuildInput();
+            else if (BuildMode.HasValue) SetBuildMode(null);
             if (BuildMode.HasValue)
             {
                 UpdateGhost();
                 return;
             }
 
-            if (GameInput.DrinkDown()) DrinkRpc();
-            if (GameInput.EatDown()) EatRpc();
+            if (!gm.IsRun)
+            {
+                if (GameInput.DrinkDown()) DrinkRpc();
+                if (GameInput.EatDown()) EatRpc();
+            }
 
             var cam = controller.Cam.transform;
             if (!Physics.Raycast(cam.position, cam.forward, out var hit, reach, ~0, QueryTriggerInteraction.Collide))
@@ -190,8 +194,10 @@ namespace ForestSurvival
             {
                 if (!log.IsCarried)
                 {
-                    Prompt = log.IsBig ? "E: Büyük kütüğü kaldır (tek başına çok ağır)" : "E: Kütüğü al";
-                    if (GameInput.InteractDown()) log.GrabRpc();
+                    Prompt = log.IsSoul ? "E: Ruhu al (kamyona götür, arkadaşın dirilsin)"
+                           : log.IsPart ? (log.IsBig ? $"E: {log.partName} kaldır (çok ağır, iki kişiyle taşıyın)" : $"E: {log.partName} al")
+                           : log.IsBig ? "E: Büyük kütüğü kaldır (tek başına çok ağır)" : "E: Kütüğü al";
+                    if (GameInput.InteractDown() && Time.time >= nextGrab) log.GrabRpc();
                 }
                 else if (log.IsBig && !log.CarriedByLocal)
                 {
@@ -254,12 +260,8 @@ namespace ForestSurvival
             switch (hold)
             {
                 case Restraint.Trapped:
-                    Prompt = $"KAPANDASIN!  Arkadaşların E ile açmalı ({Mathf.RoundToInt(stats.ReleaseProgress.Value * 100f)}%)  ·  E basılı: kendin zorla (çok yavaş)";
-                    if (GameInput.InteractHeld() && Time.time >= nextRescueTick)
-                    {
-                        nextRescueTick = Time.time + 0.1f;
-                        RescueTickRpc(stats.NetworkObject);
-                    }
+                    // Kendi kendine kurtulma: TrapMinigame (ibre kırmızıdayken E)
+                    Prompt = $"KAPANDASIN!  Arkadaşların E ile açabilir ({Mathf.RoundToInt(stats.ReleaseProgress.Value * 100f)}%)";
                     break;
                 case Restraint.Carried:
                     Prompt = "TAŞINIYORSUN!  Space / E / Sol tık'a hızlı bas: ÇIRPIN!";

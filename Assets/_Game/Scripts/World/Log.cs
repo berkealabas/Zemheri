@@ -141,8 +141,9 @@ namespace ForestSurvival
             if (!CarriedByLocal) return;
             if (throwDir != Vector3.zero && IsOwner && !rb.isKinematic)
             {
-                float speed = IsBig ? throwSpeed * 0.5f : throwSpeed;
-                rb.linearVelocity = throwDir.normalized * speed + Vector3.up * 2f;
+                // Ağır eşya zayıf fırlar: 70 kg akü ~3 m/s, 12 kg bidon ~11 m/s
+                float k = Mathf.Clamp(18f / Mathf.Max(1f, rb.mass), 0.12f, 1f);
+                rb.linearVelocity = throwDir.normalized * throwSpeed * k + Vector3.up * (0.6f + 1.6f * k);
                 rb.angularVelocity = Random.insideUnitSphere * 2f;
                 GameAudio.Play("rustle", transform.position, 0.8f);
             }
