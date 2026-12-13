@@ -22,7 +22,7 @@ namespace ForestSurvival
         [Tooltip("Görüş konisinin yarı açısı")] public float sightAngle = 65f;
         [Tooltip("Bu yakındakini her yönde fark eder")] public float closeSense = 5f;
         public float grabRange = 1.5f;
-        [Tooltip("Gördükten sonra kükreyip duraksadığı süre (kaçma fırsatı)")] public float spotPause = 1.3f;
+        [Tooltip("Gördükten sonra kükreyip duraksadığı süre (kaçma fırsatı)")] public float spotPause = 0.5f;
         [Tooltip("Gözden kaybedince peşinden gitmeyi bırakmadan önce")] public float loseAfter = 2f;
         [Tooltip("Çırpınma bu değere ulaşınca sırttaki oyuncu kurtulur")] public float escapeAt = 14f;
 
@@ -251,11 +251,16 @@ namespace ForestSurvival
                     Drop();
                 }
             }
-            else
+            else if (attacker != null && attacker.IsAlive)
             {
-                // Taşımıyorken vurulursa sersemleyip kaçar
-                target = null; Lunging.Value = false;
-                state = State.Stunned; stateTime = stunSeconds * 0.5f;
+                // Taşımıyorken vurmak onu sersemletmez: sadece sinirlenir ve vurana saldırır
+                target = attacker;
+                lastSeen = attacker.transform.position; lastSeenTime = Time.time;
+                if (state != State.Chase)
+                {
+                    state = State.Chase; stateTime = 0f; Lunging.Value = true;
+                    SoundRpc("growl", 1f);
+                }
             }
         }
 
