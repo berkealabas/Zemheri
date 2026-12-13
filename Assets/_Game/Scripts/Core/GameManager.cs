@@ -99,6 +99,7 @@ namespace ForestSurvival
         readonly HashSet<ulong> logsAtDayStart = new();
         readonly Dictionary<ulong, float> noisyTime = new();
         float acidTimer;
+        float allDownTimer;
         int foodToday;
         int totalToday;
 
@@ -193,9 +194,16 @@ namespace ForestSurvival
             if (IsRun)
             {
                 // Biri ölünce tur bitmez: ruhu kamyona götürülürse dirilir. Herkes ölürse tur biter.
-                bool anyoneLeft = false;
-                foreach (var p in PlayerStats.All) if (p.State.Value != PlayerState.Dead) { anyoneLeft = true; break; }
-                if (!anyoneLeft && PlayerStats.All.Count > 0) { Fail("Herkes öldü. Orman sizi yuttu."); return; }
+                // Ayakta (kendi başına bir şey yapabilen) kimse kalmadıysa: kısa bir bekleyişten sonra tur yeniden başlar
+                bool anyoneUp = false;
+                foreach (var p in PlayerStats.All)
+                    if (p.State.Value == PlayerState.Alive && p.Hold.Value != Restraint.Carried && p.Hold.Value != Restraint.Cocooned) { anyoneUp = true; break; }
+                if (!anyoneUp && PlayerStats.All.Count > 0)
+                {
+                    allDownTimer += dt;
+                    if (allDownTimer > 3f) { allDownTimer = 0f; Fail("Herkes düştü. Orman sizi yuttu."); return; }
+                }
+                else allDownTimer = 0f;
             }
             else
             {

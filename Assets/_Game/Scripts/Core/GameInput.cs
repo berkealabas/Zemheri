@@ -27,6 +27,7 @@ namespace ForestSurvival
         public static bool DrinkDown() => K != null && K.fKey.wasPressedThisFrame;
         public static bool EatDown() => K != null && K.gKey.wasPressedThisFrame;
         public static bool PrimaryDown() => M != null && M.leftButton.wasPressedThisFrame;
+        public static bool PrimaryHeld() => M != null && M.leftButton.isPressed;
         public static bool CancelDown() => K != null && (K.escapeKey.wasPressedThisFrame);
         public static bool BuildCancelDown() => K != null && (K.qKey.wasPressedThisFrame || K.digit0Key.wasPressedThisFrame);
         public static bool RotateDown() => K != null && K.rKey.wasPressedThisFrame;
@@ -53,6 +54,7 @@ namespace ForestSurvival
         public static bool DrinkDown() => Input.GetKeyDown(KeyCode.F);
         public static bool EatDown() => Input.GetKeyDown(KeyCode.G);
         public static bool PrimaryDown() => Input.GetMouseButtonDown(0);
+        public static bool PrimaryHeld() => Input.GetMouseButton(0);
         public static bool CancelDown() => Input.GetKeyDown(KeyCode.Escape);
         public static bool BuildCancelDown() => Input.GetKeyDown(KeyCode.Q) || Input.GetKeyDown(KeyCode.Alpha0);
         public static bool RotateDown() => Input.GetKeyDown(KeyCode.R);

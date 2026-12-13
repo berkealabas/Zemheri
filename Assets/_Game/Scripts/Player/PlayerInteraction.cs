@@ -91,7 +91,10 @@ namespace ForestSurvival
             {
                 SetBuildMode(null);
                 bool heavy = carrying.IsBig && carrying.Helpers.Value == 0;
-                Prompt = (heavy ? "ÇOK AĞIR! Biri yardım etsin  ·  " : "") + "E: bırak  ·  Sol tık: fırlat  ·  Odun yığınına götür";
+                string goal = carrying.IsSoul ? "Kamyona götür, arkadaşın dirilsin"
+                            : carrying.IsPart ? "Kamyonun yanına götür ve bırak"
+                            : "Odun yığınına götür";
+                Prompt = (heavy ? "ÇOK AĞIR! Biri yardım etsin  ·  " : "") + "E: bırak  ·  Sol tık: fırlat  ·  " + goal;
                 if (GameInput.InteractDown()) { carrying.Drop(Vector3.zero); nextGrab = Time.time + 0.6f; }
                 else if (GameInput.PrimaryDown()) { carrying.Drop(controller.Cam.transform.forward); nextGrab = Time.time + 1.2f; }
                 return;
@@ -228,10 +231,13 @@ namespace ForestSurvival
             var node = hit.collider.GetComponentInParent<ResourceNode>();
             if (node != null && !node.IsDepleted)
             {
+                // Ağaç ve taş: sol tıkla (basılı tut) vur; yiyecek: E
+                bool swing = node.yields == ResourceType.Wood || node.yields == ResourceType.Stone;
                 Prompt = node.yields == ResourceType.Wood
-                    ? $"E (basılı): Ağacı kes ({node.Remaining.Value} vuruş)  ·  dikkat, devrilince ezer!"
+                    ? $"Sol tık (basılı): Ağacı kes ({node.Remaining.Value} vuruş)  ·  dikkat, devrilince ezer!"
+                    : swing ? $"Sol tık (basılı): {Names.Of(node.yields)} kır ({node.Remaining.Value})"
                     : $"E: {Names.Of(node.yields)} topla ({node.Remaining.Value})";
-                if (GameInput.InteractHeld() && Time.time >= nextGather)
+                if ((swing ? GameInput.PrimaryHeld() : GameInput.InteractHeld()) && Time.time >= nextGather)
                 {
                     nextGather = Time.time + gatherCooldown;
                     controller.MakeNoise(node.gatherNoise, 0.6f);
