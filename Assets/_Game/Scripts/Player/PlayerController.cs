@@ -100,6 +100,14 @@ namespace ForestSurvival
             var gm = GameManager.Instance;
             bool canAct = alive && (gm == null || gm.Phase.Value != DayPhase.Result);
 
+            // Öldüyse: izleyici modu
+            if (stats != null && stats.State.Value == PlayerState.Dead)
+            {
+                Spectate();
+                return;
+            }
+            if (spectating) EndSpectate();
+
             // Bakış
             if (CursorLocked)
             {
@@ -200,6 +208,65 @@ namespace ForestSurvival
             float noise = !moving ? 0f : (wantsSprint ? 1f : (IsCrouching ? 0.08f : 0.3f));
             if (Time.time < noiseSpikeUntil) noise = Mathf.Max(noise, noiseSpikeLevel);
             if (Mathf.Abs(Noise.Value - noise) > 0.05f) Noise.Value = noise;
+        }
+
+        // ---------- İzleyici modu ----------
+
+        bool spectating;
+        int spectateIndex;
+        float specYaw, specPitch = 15f;
+
+        /// <summary>İzlenen oyuncu (HUD için).</summary>
+        public static PlayerStats SpectateTarget { get; private set; }
+
+        void Spectate()
+        {
+            if (!spectating)
+            {
+                spectating = true;
+                cc.enabled = false;
+                specYaw = transform.eulerAngles.y;
+            }
+            if (Noise.Value != 0f) Noise.Value = 0f;
+
+            var targets = PlayerStats.All.FindAll(p => p != null && p != stats && p.State.Value != PlayerState.Dead);
+            if (targets.Count == 0) { SpectateTarget = null; return; }
+            if (GameInput.PrimaryDown() || GameInput.JumpDown()) spectateIndex++;
+            spectateIndex = ((spectateIndex % targets.Count) + targets.Count) % targets.Count;
+            var target = targets[spectateIndex];
+            SpectateTarget = target;
+
+            if (CursorLocked)
+            {
+                var look = GameInput.Look() * lookSensitivity;
+                specYaw += look.x;
+                specPitch = Mathf.Clamp(specPitch - look.y, -20f, 70f);
+            }
+            if (playerCamera == null) return;
+
+            var head = target.transform.position + Vector3.up * 1.7f;
+            var rot = Quaternion.Euler(specPitch, specYaw, 0f);
+            var dir = rot * Vector3.back;
+            float dist = 4.5f;
+            if (Physics.SphereCast(head, 0.25f, dir, out var hit, dist, ~0, QueryTriggerInteraction.Ignore)
+                && hit.collider.GetComponentInParent<PlayerStats>() != target)
+                dist = Mathf.Max(0.6f, hit.distance - 0.1f);
+
+            // Kendi (görünmez) gövdemiz izlenenle birlikte dolaşsın: ses dinleyici ve ağ konumu yakında kalsın
+            transform.position = target.transform.position;
+            playerCamera.transform.SetPositionAndRotation(head + dir * dist, rot);
+        }
+
+        void EndSpectate()
+        {
+            spectating = false;
+            SpectateTarget = null;
+            if (playerCamera != null)
+            {
+                playerCamera.transform.localPosition = new Vector3(0f, 1.6f, 0f);
+                playerCamera.transform.localRotation = Quaternion.identity;
+            }
+            cc.enabled = true;
         }
 
         /// <summary>Sahip: taşınırken canavarın sırtında dur, çırpınırken sallan.</summary>

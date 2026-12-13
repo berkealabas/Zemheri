@@ -43,6 +43,7 @@ namespace ForestSurvival
         public NetworkObject listenerPrefab;
         public NetworkObject carrierPrefab;
         public NetworkObject[] partPrefabs;
+        [Tooltip("Ölen oyuncunun ruhu: kamyona getirilince oyuncu dirilir")] public NetworkObject soulPrefab;
         [Tooltip("Tuzak ve parçaların kampa/kamyona en az uzaklığı")] public float safeRadius = 16f;
         public float runAreaRadius = 100f;
         public float truckEscapeRadius = 7f;
@@ -177,16 +178,26 @@ namespace ForestSurvival
         void TickPlaying(float dt)
         {
             StatTotalTime.Value += dt;
-            PhaseTimeLeft.Value -= dt;
+            if (!IsRun) PhaseTimeLeft.Value -= dt; // kaçış turunda süre sınırı yok
             UpdateQuest();
             TickNoise(dt);
 
-            foreach (var p in PlayerStats.All)
+            if (IsRun)
             {
-                if (p.State.Value == PlayerState.Dead)
+                // Biri ölünce tur bitmez: ruhu kamyona götürülürse dirilir. Herkes ölürse tur biter.
+                bool anyoneLeft = false;
+                foreach (var p in PlayerStats.All) if (p.State.Value != PlayerState.Dead) { anyoneLeft = true; break; }
+                if (!anyoneLeft && PlayerStats.All.Count > 0) { Fail("Herkes öldü. Orman sizi yuttu."); return; }
+            }
+            else
+            {
+                foreach (var p in PlayerStats.All)
                 {
-                    Fail($"{p.DisplayName} öldü.");
-                    return;
+                    if (p.State.Value == PlayerState.Dead)
+                    {
+                        Fail($"{p.DisplayName} öldü.");
+                        return;
+                    }
                 }
             }
 
@@ -238,11 +249,15 @@ namespace ForestSurvival
             bool ready = (Phase.Value == DayPhase.Day || (IsRun && Phase.Value == DayPhase.Night)) && IsQuestComplete() && PlayerStats.All.Count > 0;
             if (ready)
             {
+                int alive = 0;
                 foreach (var p in PlayerStats.All)
                 {
+                    if (IsRun && p.State.Value == PlayerState.Dead) continue; // ölüler beklenmez (ruhlarını getirmek size kalmış)
                     var flat = p.transform.position - EscapeCenter; flat.y = 0f;
                     if (p.State.Value != PlayerState.Alive || p.Hold.Value != Restraint.None || flat.magnitude > EscapeRadius) { ready = false; break; }
+                    alive++;
                 }
+                if (alive == 0) ready = false;
             }
 
             if (!ready) { if (CampCountdown.Value >= 0f) CampCountdown.Value = -1f; return; }
@@ -449,7 +464,7 @@ namespace ForestSurvival
             var r = CurrentRule;
             NoiseEvents.Clear();
             for (int i = BearTrap.All.Count - 1; i >= 0; i--) if (BearTrap.All[i] != null && BearTrap.All[i].IsSpawned) BearTrap.All[i].NetworkObject.Despawn(true);
-            for (int i = Log.All.Count - 1; i >= 0; i--) if (Log.All[i] != null && Log.All[i].IsPart && Log.All[i].IsSpawned) Log.All[i].NetworkObject.Despawn(true);
+            for (int i = Log.All.Count - 1; i >= 0; i--) if (Log.All[i] != null && (Log.All[i].IsPart || Log.All[i].IsSoul) && Log.All[i].IsSpawned) Log.All[i].NetworkObject.Despawn(true);
             DespawnCreatures();
             Truck.Instance?.ServerReset();
 
@@ -500,6 +515,18 @@ namespace ForestSurvival
                 var pos = den + new Vector3(2f, 0, 2f); pos.y = Ground(pos);
                 Instantiate(carrierPrefab, pos, Quaternion.identity).Spawn(true);
             }
+        }
+
+        /// <summary>Sunucu: oyuncu öldü. Kaçış turunda yerinde bir ruh bırakır.</summary>
+        public void ServerOnPlayerDied(PlayerStats p)
+        {
+            if (!IsServer || !IsRun || soulPrefab == null || p == null) return;
+            var pos = p.transform.position + Vector3.up * 0.8f;
+            var no = Instantiate(soulPrefab, pos, Quaternion.identity);
+            var log = no.GetComponent<Log>();
+            if (log != null) log.SoulOf.Value = p.OwnerClientId;
+            no.Spawn(true);
+            AnnounceRpc($"{p.DisplayName} öldü! Ruhunu kamyona götürürseniz dirilir.");
         }
 
         static float Ground(Vector3 p)
@@ -590,6 +617,23 @@ namespace ForestSurvival
             {
                 var log = Log.All[i];
                 if (log == null || !log.IsSpawned || log.IsCarried) continue;
+                if (log.IsSoul)
+                {
+                    var truck = Truck.Instance;
+                    if (truck != null && truck.InRange(log.transform.position))
+                    {
+                        foreach (var p in PlayerStats.All)
+                            if (p.OwnerClientId == log.SoulOf.Value && p.State.Value == PlayerState.Dead)
+                            {
+                                var spot = truck.transform.position + truck.transform.right * 3f;
+                                spot.y = Ground(spot) + 0.2f;
+                                p.ServerRespawn(spot, 50f);
+                                AnnounceRpc($"{p.DisplayName} dirildi!");
+                            }
+                        log.NetworkObject.Despawn(true);
+                    }
+                    continue;
+                }
                 if (log.IsPart)
                 {
                     var truck = Truck.Instance;

@@ -80,8 +80,19 @@ namespace ForestSurvival
             }
         }
 
+        Renderer[] bodyRenderers;
+
+        void OnStateChanged(PlayerState _, PlayerState now)
+        {
+            // Ölen oyuncu görünmez olur (yerinde ruhu kalır); dirilince geri gelir
+            if (bodyRenderers == null)
+                bodyRenderers = System.Array.FindAll(GetComponentsInChildren<Renderer>(true), r => r.GetComponentInParent<Camera>() == null);
+            foreach (var r in bodyRenderers) if (r != null) r.enabled = now != PlayerState.Dead;
+        }
+
         public override void OnNetworkSpawn()
         {
+            State.OnValueChanged += OnStateChanged;
             Hold.OnValueChanged += OnHoldChanged;
             All.Add(this);
             if (IsServer)
@@ -112,8 +123,10 @@ namespace ForestSurvival
                 DownedTimeLeft.Value -= dt;
                 if (DownedTimeLeft.Value <= 0f)
                 {
+                    if (Hold.Value == Restraint.Trapped) { Hold.Value = Restraint.None; heldTrap = null; }
                     State.Value = PlayerState.Dead;
                     gm.ReportDied();
+                    gm.ServerOnPlayerDied(this);
                 }
                 return;
             }
@@ -166,6 +179,7 @@ namespace ForestSurvival
                         Hold.Value = Restraint.None;
                         State.Value = PlayerState.Dead;
                         GameManager.Instance?.ReportDied();
+                        GameManager.Instance?.ServerOnPlayerDied(this);
                         return;
                     }
                     break;
@@ -237,6 +251,20 @@ namespace ForestSurvival
             ReleaseProgress.Value = 0f;
             rescuerTick.Clear();
             TeleportOwnerRpc(den.NextSlot() + Vector3.up * 0.1f);
+        }
+
+        /// <summary>Sunucu: ölen oyuncuyu verilen yerde diriltir.</summary>
+        public void ServerRespawn(Vector3 at, float health)
+        {
+            if (!IsServer) return;
+            Hold.Value = Restraint.None;
+            HoldObject.Value = 0;
+            ReleaseProgress.Value = 0f;
+            heldTrap = null;
+            State.Value = PlayerState.Alive;
+            Health.Value = health;
+            DownedTimeLeft.Value = 0f;
+            TeleportOwnerRpc(at);
         }
 
         void ServerFree()

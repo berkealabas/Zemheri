@@ -188,7 +188,8 @@ namespace ForestSurvival
                 GUI.Label(new Rect(420, 148, 100, 26), $"{gm.QuestProgress.Value}/{gm.QuestGoal.Value}{deadline.Substring(0, 0)}", label);
             }
 
-            // Sağ üst: evre ve süre
+            // Sağ üst: evre ve süre (kaçış turunda süre sınırı yok, saat gösterilmez)
+            if (!gm.IsRun) {
             string phase = gm.Phase.Value switch { DayPhase.Day => "GÜNDÜZ", DayPhase.Night => "GECE", _ => "" };
             int t = Mathf.CeilToInt(Mathf.Max(0, gm.PhaseTimeLeft.Value));
             Fill(new Rect(W - 230, 10, 220, 80), Panel);
@@ -197,6 +198,7 @@ namespace ForestSurvival
             var clock = new GUIStyle(big) { fontSize = 44 };
             if (t <= 30) clock.normal.textColor = Bad;
             GUI.Label(new Rect(W - 215, 36, 200, 50), $"{t / 60}:{t % 60:00}", clock);
+            }
 
             // Sağ: depo
             var inv = TeamInventory.Instance;
@@ -243,7 +245,14 @@ namespace ForestSurvival
                     GUI.color = old;
                 }
 
-                if (stats.Hold.Value == Restraint.Carried)
+                if (stats.State.Value == PlayerState.Dead && gm.IsRun)
+                {
+                    var target = PlayerController.SpectateTarget;
+                    GUI.Label(new Rect(0, H - 190, W, 120),
+                        (target != null ? $"ÖLDÜN  ·  {target.DisplayName} izleniyor\n" : "ÖLDÜN\n") +
+                        "Sol tık / Space: sıradaki oyuncu  ·  Ruhunu kamyona götürürlerse dirilirsin", title);
+                }
+                else if (stats.Hold.Value == Restraint.Carried)
                 {
                     GUI.Label(new Rect(0, H / 2 - 60, W, 120),
                         stats.IsAlive ? "TAŞINIYORSUN!\nSpace / E / Sol tık'a hızlı bas, çırpın! Arkadaşların ona 3 kez vurmalı."
@@ -409,7 +418,7 @@ namespace ForestSurvival
             float questT = Mathf.Clamp01((t - 0.9f) / 0.4f);
             GUI.color = new Color(1, 1, 1, a * questT);
             var qh = new GUIStyle(label) { fontSize = 24, alignment = TextAnchor.MiddleCenter };
-            string deadline = rule.deadline == QuestDeadline.NightStart ? "GÖREV · GECE BAŞLAMADAN" : "GÖREV · GÜN BİTMEDEN";
+            string deadline = gm.IsRun ? "GÖREV" : rule.deadline == QuestDeadline.NightStart ? "GÖREV · GECE BAŞLAMADAN" : "GÖREV · GÜN BİTMEDEN";
             GUI.Label(new Rect(0, cy + 140, W, 32), deadline, qh);
             var q = new GUIStyle(normal) { font = fBodyBold, fontSize = 32, alignment = TextAnchor.MiddleCenter };
             GUI.Label(new Rect(W / 2 - 600, cy + 175, 1200, 50), rule.questText, q);

@@ -750612,6 +750612,7 @@ MonoBehaviour:
   partPrefabs:
   - {fileID: 8582536968111940735, guid: f6fa0850a666eb04e8e9cef5bf110d6a, type: 3}
   - {fileID: 3679998682643708424, guid: 47c4d19e17e457a4aa7d57929eba562b, type: 3}
+  soulPrefab: {fileID: 5154351280728008249, guid: 8fdabf35f5879754babe8362e1ef0f79, type: 3}
   safeRadius: 16
   runAreaRadius: 100
   truckEscapeRadius: 7

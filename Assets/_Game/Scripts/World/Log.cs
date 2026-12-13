@@ -27,6 +27,10 @@ namespace ForestSurvival
         public string partName = "";
         public bool IsPart => !string.IsNullOrEmpty(partName);
 
+        /// <summary>Bu bir ölen oyuncunun ruhuysa onun ClientId'si.</summary>
+        public NetworkVariable<ulong> SoulOf = new(ulong.MaxValue);
+        public bool IsSoul => SoulOf.Value != ulong.MaxValue;
+
         public NetworkVariable<ulong> Carrier = new(NoCarrier);
         public NetworkVariable<int> Helpers = new(0);
 

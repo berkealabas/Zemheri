@@ -9,21 +9,28 @@ namespace ForestSurvival
     /// </summary>
     public class Listener : Monster
     {
-        public float wanderSpeed = 1.5f;
-        public float investigateSpeed = 4.2f;
-        public float lungeSpeed = 9.5f;
-        public float lungeDistance = 14f;
-        public float killRange = 1.5f;
+        public float wanderSpeed = 1.4f;
+        [Tooltip("Sese doğru yürüme hızı: oyuncunun yürüyüşünden (4) yavaş, koşudan (7) çok yavaş")]
+        public float investigateSpeed = 3.0f;
+        [Tooltip("Atılma hızı: koşan oyuncuyla aşağı yukarı aynı, kısa sürer")]
+        public float lungeSpeed = 7.5f;
+        public float lungeDistance = 9f;
+        public float lungeDuration = 1.3f;
+        [Tooltip("Atılmadan önce çığlık atıp durduğu süre: kaçmak için fırsat")]
+        public float windup = 0.9f;
+        public float lungeCooldown = 4f;
+        public float killRange = 1.3f;
         public float touchRange = 0.9f;
         public float wanderRadius = 28f;
 
-        enum State { Wander, Investigate, Lunge, Sniff, Rest }
+        enum State { Wander, Investigate, Windup, Lunge, Sniff, Rest }
         State state;
         Vector3 goal;
         float stateTime;
         float lastHeardTime;
         float nextListen;
         float nextGrowl;
+        float nextLungeAllowed;
 
         public override void OnNetworkSpawn()
         {
@@ -40,14 +47,14 @@ namespace ForestSurvival
             Lunging.Value = false;
         }
 
-        float NightMult => GameManager.Instance != null && GameManager.Instance.IsNight ? 1.25f : 1f;
+        float NightMult => GameManager.Instance != null && GameManager.Instance.IsNight ? 1.2f : 1f;
 
         void Update()
         {
             if (!IsServer) return;
             stateTime += Time.deltaTime;
 
-            if (state != State.Rest && Time.time >= nextListen)
+            if (state != State.Rest && state != State.Windup && state != State.Lunge && Time.time >= nextListen)
             {
                 nextListen = Time.time + 0.15f;
                 Listen();
@@ -65,10 +72,17 @@ namespace ForestSurvival
                     if (stateTime > 15f) PickWander();
                     break;
 
+                case State.Windup:
+                    SetGait(0f);
+                    FaceTowards(goal);
+                    if (stateTime >= windup) { state = State.Lunge; stateTime = 0f; }
+                    break;
+
                 case State.Lunge:
-                    if (MoveTowards(goal, lungeSpeed * NightMult, 0.6f) || stateTime > 3f)
+                    if (MoveTowards(goal, lungeSpeed, 0.6f) || stateTime > lungeDuration)
                     {
                         Lunging.Value = false;
+                        nextLungeAllowed = Time.time + lungeCooldown;
                         state = State.Sniff; stateTime = 0f;
                     }
                     break;
@@ -95,7 +109,7 @@ namespace ForestSurvival
             {
                 if (p == null || !p.IsAlive || p.Hold.Value == Restraint.Carried || p.Hold.Value == Restraint.Cocooned) continue;
                 float d = Flat(p.transform.position - transform.position).magnitude;
-                bool hunting = state == State.Lunge || state == State.Investigate;
+                bool hunting = state == State.Lunge;
                 if (d <= touchRange || (hunting && d <= killRange))
                 {
                     Kill(p);
@@ -138,13 +152,14 @@ namespace ForestSurvival
 
             goal = bestPos;
             float dist = Flat(bestPos - transform.position).magnitude;
-            if (dist <= lungeDistance)
+            if (dist <= lungeDistance && Time.time >= nextLungeAllowed)
             {
-                if (state != State.Lunge) SoundRpc("shriek", 0.9f);
-                state = State.Lunge;
+                // Önce durup çığlık atar: oyuncunun kaçmak için ~1 saniyesi var
+                SoundRpc("shriek", 1f);
+                state = State.Windup;
                 Lunging.Value = true;
             }
-            else if (state != State.Lunge)
+            else
             {
                 if (state != State.Investigate) SoundRpc("growl", 0.8f);
                 state = State.Investigate;
@@ -165,7 +180,7 @@ namespace ForestSurvival
         public override void ServerHit(PlayerStats attacker)
         {
             // Vurmak çok gürültülü: hemen döner
-            if (attacker != null) { goal = attacker.transform.position; state = State.Lunge; Lunging.Value = true; stateTime = 0f; SoundRpc("shriek", 1f); }
+            if (attacker != null) { goal = attacker.transform.position; state = State.Windup; Lunging.Value = true; stateTime = 0f; SoundRpc("shriek", 1f); }
         }
     }
 }
