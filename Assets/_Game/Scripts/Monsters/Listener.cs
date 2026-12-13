@@ -20,7 +20,8 @@ namespace ForestSurvival
         public float windup = 0.9f;
         public float lungeCooldown = 4f;
         public float killRange = 1.3f;
-        public float touchRange = 0.9f;
+        [Tooltip("Avdayken bu kadar yakındaki oyuncuyu ses çıkarmasa da yakalar")] public float huntGrab = 2.8f;
+        public float touchRange = 1.2f;
         public float wanderRadius = 28f;
 
         enum State { Wander, Investigate, Windup, Lunge, Sniff, Search, Rest }
@@ -28,6 +29,7 @@ namespace ForestSurvival
         Vector3 goal;
         float stateTime;
         float lastHeardTime;
+        long lastSeq;
         float nextListen;
         float nextGrowl;
         float nextLungeAllowed;
@@ -125,8 +127,9 @@ namespace ForestSurvival
             {
                 if (p == null || !p.IsAlive || p.Hold.Value == Restraint.Carried || p.Hold.Value == Restraint.Cocooned || p.Hold.Value == Restraint.Hanging) continue;
                 float d = Flat(p.transform.position - transform.position).magnitude;
-                bool hunting = state == State.Lunge;
-                if (d <= touchRange || (hunting && d <= killRange))
+                // Avdayken (sese gelmiş, arıyor ya da atılıyor) yakına geldiyse sen dursan da yakalar
+                bool hunting = state != State.Wander;
+                if (d <= touchRange || (hunting && d <= huntGrab))
                 {
                     Kill(p);
                     break;
@@ -188,7 +191,7 @@ namespace ForestSurvival
             // Anlık sesler (kapan, çığlık, balta, çan)
             foreach (var s in NoiseEvents.Recent)
             {
-                if (s.time <= lastHeardTime) continue;
+                if (s.seq <= lastSeq) continue;
                 float d = Flat(s.position - transform.position).magnitude;
                 float rad = s.radius;
                 if (d > 3f && Occluded(s.position)) rad *= 0.6f;
@@ -197,6 +200,7 @@ namespace ForestSurvival
                 if (score > bestScore) { bestScore = score; bestPos = s.position; heard = true; }
             }
             lastHeardTime = Time.time;
+            lastSeq = NoiseEvents.LastSeq;
             if (!heard) return;
 
             goal = bestPos;

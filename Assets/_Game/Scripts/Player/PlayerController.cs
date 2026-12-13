@@ -103,6 +103,7 @@ namespace ForestSurvival
 
             // Güvenlik: zeminin altına düşen oyuncu kampa geri döner
             if (transform.position.y < -30f) Teleport(new Vector3(Random.Range(-3f, 3f), 2f, Random.Range(-3f, 3f)));
+            UnderGroundSafety();
 
             bool alive = stats == null || stats.IsAlive;
             var gm = GameManager.Instance;
@@ -289,6 +290,36 @@ namespace ForestSurvival
                 playerCamera.transform.localRotation = Quaternion.identity;
             }
             cc.enabled = true;
+        }
+
+        float underSince = -1f;
+
+        /// <summary>Çukur dışında zeminin belirgin altına inen oyuncuyu (delikten kaçma vb.) güvenli yere çıkarır.</summary>
+        void UnderGroundSafety()
+        {
+            var t = Terrain.activeTerrain;
+            if (t == null || stats == null) return;
+            var hold = stats.Hold.Value;
+            if (hold == Restraint.InPit || hold == Restraint.Carried || hold == Restraint.Hanging || hold == Restraint.Cocooned) { underSince = -1f; return; }
+            float ground = t.SampleHeight(transform.position) + t.transform.position.y;
+            if (transform.position.y > ground - 1.2f) { underSince = -1f; return; }
+            if (underSince < 0f) { underSince = Time.time; return; }
+            if (Time.time - underSince < 0.3f) return;
+            // Yakında açık çukur varsa onun kenarına, yoksa olduğu yerin üstüne çık
+            var pos = transform.position;
+            foreach (var trap in BearTrap.All)
+            {
+                if (trap == null || !trap.PitOpen) continue;
+                var d = pos - trap.transform.position; d.y = 0f;
+                if (d.magnitude < trap.pitRadius + 1.2f)
+                {
+                    var dir = d.sqrMagnitude > 0.01f ? d.normalized : Vector3.forward;
+                    pos = trap.transform.position + dir * (trap.pitRadius + 1.6f);
+                }
+            }
+            pos.y = t.SampleHeight(pos) + t.transform.position.y + 0.4f;
+            Teleport(pos);
+            underSince = -1f;
         }
 
         /// <summary>Sahip: taşınırken canavarın sırtında dur, çırpınırken sallan.</summary>

@@ -16,7 +16,12 @@ namespace ForestSurvival
             public float radius;
             public float time;
             public PlayerStats source;
+            public long seq;
         }
+
+        static long nextSeq = 1;
+        /// <summary>Şimdiye kadar çıkan son sesin sıra numarası.</summary>
+        public static long LastSeq => nextSeq - 1;
 
         static readonly List<Sound> recent = new();
 
@@ -25,7 +30,7 @@ namespace ForestSurvival
         /// <summary>Sunucu: bir ses çıkar. radius = kaç metreden duyulur.</summary>
         public static void Emit(Vector3 position, float radius, PlayerStats source = null)
         {
-            recent.Add(new Sound { position = position, radius = radius, time = Time.time, source = source });
+            recent.Add(new Sound { position = position, radius = radius, time = Time.time, source = source, seq = nextSeq++ });
             if (recent.Count > 64) recent.RemoveAt(0);
         }
 

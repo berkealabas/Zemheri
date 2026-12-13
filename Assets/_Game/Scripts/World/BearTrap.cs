@@ -29,6 +29,9 @@ namespace ForestSurvival
         [Tooltip("Tetiklenince kaybolan örtü (çukurun yaprakları)")] public GameObject hideWhenSprung;
 
         public NetworkVariable<bool> Armed = new(true);
+        /// <summary>Çukur: içindekiler çıkınca kapanır (delik dolar).</summary>
+        public NetworkVariable<bool> Filled = new(false);
+        float emptySince = -1f;
 
         Renderer[] openRenderers;
         bool shown = true;
@@ -40,6 +43,7 @@ namespace ForestSurvival
         {
             All.Add(this);
             Armed.OnValueChanged += (_, __) => RefreshVisual();
+            Filled.OnValueChanged += (_, __) => RefreshVisual();
             if (openVisual != null) openRenderers = openVisual.GetComponentsInChildren<Renderer>(true);
             RefreshVisual();
         }
@@ -52,16 +56,46 @@ namespace ForestSurvival
 
         void RefreshVisual()
         {
+            bool open = kind == TrapKind.Pit ? !Armed.Value && !Filled.Value : !Armed.Value;
             if (openVisual != null) openVisual.SetActive(Armed.Value);
-            if (closedVisual != null) closedVisual.SetActive(!Armed.Value);
-            if (hideWhenSprung != null) hideWhenSprung.SetActive(Armed.Value);
-            // Çukur açılınca arazide delik aç (her istemcide)
-            if (kind == TrapKind.Pit && !Armed.Value) TerrainHoles.Open(this, transform.position, pitRadius + 0.3f);
+            if (closedVisual != null) closedVisual.SetActive(open);
+            if (hideWhenSprung != null) hideWhenSprung.SetActive(!open);
+            // Çukur açıkken arazide delik var (her istemcide); kapanınca delik dolar
+            if (kind == TrapKind.Pit)
+            {
+                if (open) TerrainHoles.Open(this, transform.position, pitRadius + 0.3f);
+                else TerrainHoles.Restore(this);
+            }
+        }
+
+        public bool PitOpen => kind == TrapKind.Pit && !Armed.Value && !Filled.Value;
+
+        /// <summary>Sunucu: açık çukura yürüyen de düşer; içinde kimse kalmayınca çukur kapanır.</summary>
+        void TickOpenPit()
+        {
+            int inside = 0;
+            foreach (var p in PlayerStats.All)
+            {
+                if (p == null) continue;
+                if (p.Hold.Value == Restraint.InPit && p.HeldTrap == this) { inside++; continue; }
+                if (!p.IsAlive || p.Hold.Value != Restraint.None) continue;
+                var d = p.transform.position - transform.position;
+                if (d.y > 0.6f) continue;
+                d.y = 0f;
+                if (d.magnitude > pitRadius) continue;
+                p.ServerPit(this);
+                p.Damage(5f);
+                inside++;
+            }
+            if (inside > 0) { emptySince = -1f; return; }
+            if (emptySince < 0f) emptySince = Time.time;
+            if (Time.time - emptySince > 1.5f) Filled.Value = true;
         }
 
         void Update()
         {
             if (IsServer && Armed.Value) CheckStep();
+            else if (IsServer && PitOpen) TickOpenPit();
             UpdateVisibility();
         }
 

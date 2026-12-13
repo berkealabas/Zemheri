@@ -175,7 +175,8 @@ MonoBehaviour:
   windup: 0.9
   lungeCooldown: 4
   killRange: 1.3
-  touchRange: 0.9
+  huntGrab: 2.8
+  touchRange: 1.2
   wanderRadius: 28
 --- !u!136 &5638935280892799945
 CapsuleCollider:

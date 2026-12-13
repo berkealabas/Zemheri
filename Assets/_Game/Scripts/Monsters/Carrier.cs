@@ -4,38 +4,37 @@ using UnityEngine;
 namespace ForestSurvival
 {
     /// <summary>
-    /// TAŞIYICI: öldürmez. Kapana yakalanan ya da yere düşen oyuncuyu bulur, sırtına atar ve yavaşça inine götürür.
-    /// Sırttaki oyuncu çırpınarak onu yavaşlatır; arkadaşlar 3 kez vurursa oyuncuyu düşürüp kaçar.
-    /// İnine varırsa oyuncu kozaya sarılır.
+    /// TAŞIYICI: öldürmez, kaçırır. Ormanda dolaşır; bir oyuncuyu GÖRÜNCE (görüş açısı + arada ağaç yoksa)
+    /// kükreyip üstüne koşar. Yakalarsa sırtına atar ve yavaşça inine götürür; inde oyuncu kozaya sarılır.
+    /// Koşarak (koşu ondan hızlı) ya da ağaç arkasına saklanarak kaçılır; eğilen oyuncuyu daha yakından görür.
+    /// Sırttaki oyuncu dayanıklılığıyla çırpınıp kurtulabilir; arkadaşlar 2 vuruşta düşürür.
+    /// Yere düşmüş, asılı ya da çukurdaki oyuncuyla uğraşmaz.
     /// </summary>
     public class Carrier : Monster
     {
-        public float roamSpeed = 3.2f;
-        public float huntSpeed = 5.2f;
+        public float roamSpeed = 2.6f;
+        public float chaseSpeed = 6.2f;
         public float carrySpeed = 1.6f;
         public int hitsToDrop = 2;
         public float stunSeconds = 8f;
-        [Tooltip("Kaç metreden av sezebilir")] public float senseRange = 55f;
-        [Tooltip("Kapana yakalanan oyuncuya ancak bu kadar saniye sonra yönelir (kurtulma fırsatı)")] public float trappedGrace = 8f;
-        [Tooltip("Yere düşene ancak bu kadar saniye sonra yönelir")] public float downedGrace = 4f;
-        [Tooltip("Çırpınma bu değere ulaşınca sırttaki oyuncu kurtulur")] public float escapeAt = 14f;
         public float roamRadius = 85f;
+        [Tooltip("Görüş mesafesi (eğilen oyuncu için yarısı)")] public float sightRange = 26f;
+        [Tooltip("Görüş konisinin yarı açısı")] public float sightAngle = 65f;
+        [Tooltip("Bu yakındakini her yönde fark eder")] public float closeSense = 5f;
+        public float grabRange = 1.5f;
+        [Tooltip("Gördükten sonra kükreyip duraksadığı süre (kaçma fırsatı)")] public float spotPause = 0.6f;
+        [Tooltip("Gözden kaybedince peşinden gitmeyi bırakmadan önce")] public float loseAfter = 3f;
+        [Tooltip("Çırpınma bu değere ulaşınca sırttaki oyuncu kurtulur")] public float escapeAt = 14f;
 
-        /// <summary>Taşıdığı oyuncunun ClientId'si (yoksa ulong.MaxValue). İstemciler oyuncuyu sırta bu sayede oturtur.</summary>
         public NetworkVariable<ulong> CarryingClient = new(ulong.MaxValue);
         public NetworkVariable<int> Hits = new(0);
 
-        enum State { Roam, Hunt, Carry, Stunned, Guard }
+        enum State { Roam, Spotted, Chase, Search, Carry, Stunned, Guard }
         State state;
-        Vector3 goal;
+        Vector3 goal, lastSeen;
         PlayerStats target;
-        float stateTime;
-        float struggle;
-        float escapeMeter;
-        float nextSearch;
-        float nextGrowl;
+        float stateTime, lastSeenTime, struggle, escapeMeter, nextLook, nextGrowl;
 
-        /// <summary>Taşınan oyuncunun sırtta duracağı nokta.</summary>
         public Vector3 BackPoint => transform.position + Vector3.up * 1.25f - transform.forward * 0.45f;
 
         public override void OnNetworkSpawn()
@@ -51,14 +50,56 @@ namespace ForestSurvival
             state = State.Roam;
             stateTime = 0f;
             target = null;
+            Lunging.Value = false;
         }
 
         public bool IsTargeting(PlayerStats p) => target == p;
 
-        static bool AnyOtherTargets(Carrier me, PlayerStats p)
+        /// <summary>Kapılabilir mi: ayakta (ya da ayı kapanında), serbest, yakın zamanda kurtulmamış.</summary>
+        bool Grabbable(PlayerStats p) =>
+            p != null && p.IsAlive && Time.time >= p.GrabImmuneUntil &&
+            (p.Hold.Value == Restraint.None || p.Hold.Value == Restraint.Trapped);
+
+        bool TakenByOther(PlayerStats p)
         {
-            foreach (var m in All) if (m is Carrier c && c != me && c.IsTargeting(p)) return true;
+            foreach (var m in All) if (m is Carrier c && c != this && c.IsTargeting(p)) return true;
             return false;
+        }
+
+        bool CanSee(PlayerStats p)
+        {
+            var eye = transform.position + Vector3.up * 1.8f;
+            var chest = p.transform.position + Vector3.up * 1.0f;
+            var to = chest - eye;
+            float dist = to.magnitude;
+            var ctrl = p.GetComponent<PlayerController>();
+            float range = ctrl != null && ctrl.IsCrouching ? sightRange * 0.5f : sightRange;
+            if (dist > range) return false;
+            if (dist > closeSense)
+            {
+                var flat = to; flat.y = 0f;
+                if (Vector3.Angle(transform.forward, flat) > sightAngle) return false;
+            }
+            foreach (var h in Physics.RaycastAll(eye, to / dist, dist, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (h.collider is TerrainCollider) return false; // tepe arkası
+                if (h.collider.GetComponentInParent<PlayerStats>() != null || h.collider.GetComponentInParent<Monster>() != null) continue;
+                if (h.collider.attachedRigidbody != null && !h.collider.attachedRigidbody.isKinematic) continue;
+                return false; // ağaç/kaya arkasında
+            }
+            return true;
+        }
+
+        PlayerStats LookForPrey()
+        {
+            PlayerStats best = null; float bd = float.MaxValue;
+            foreach (var p in PlayerStats.All)
+            {
+                if (!Grabbable(p) || TakenByOther(p) || !CanSee(p)) continue;
+                float d = Vector3.Distance(p.transform.position, transform.position);
+                if (d < bd) { bd = d; best = p; }
+            }
+            return best;
         }
 
         void Update()
@@ -70,21 +111,51 @@ namespace ForestSurvival
             switch (state)
             {
                 case State.Roam:
-                    if (MoveTowards(goal, roamSpeed) || stateTime > 30f) PickRoam();
-                    SearchPrey();
+                case State.Search:
+                    if (MoveTowards(goal, state == State.Search ? roamSpeed * 1.3f : roamSpeed) || stateTime > (state == State.Search ? 5f : 30f))
+                    {
+                        if (state == State.Search) SoundRpc("growl", 0.5f);
+                        PickRoam();
+                    }
+                    if (Time.time >= nextLook)
+                    {
+                        nextLook = Time.time + 0.2f;
+                        var p = LookForPrey();
+                        if (p != null) Spot(p);
+                    }
                     break;
 
-                case State.Hunt:
+                case State.Spotted:
+                    SetGait(0f);
                     if (target == null || !Grabbable(target)) { PickRoam(); break; }
-                    if (Time.time > nextGrowl) { nextGrowl = Time.time + 4f; SoundRpc("growl", 0.9f); }
-                    if (MoveTowards(target.transform.position, huntSpeed, 1.4f)) Grab(target);
+                    FaceTowards(target.transform.position);
+                    if (stateTime >= spotPause) { state = State.Chase; stateTime = 0f; Lunging.Value = true; }
+                    break;
+
+                case State.Chase:
+                    if (target == null || !Grabbable(target)) { PickRoam(); break; }
+                    if (Time.time >= nextLook)
+                    {
+                        nextLook = Time.time + 0.15f;
+                        if (CanSee(target)) { lastSeen = target.transform.position; lastSeenTime = Time.time; }
+                    }
+                    if (Time.time - lastSeenTime > loseAfter)
+                    {
+                        // Gözden kaybetti: son gördüğü yere gidip etrafa bakar
+                        goal = lastSeen; target = null; Lunging.Value = false;
+                        state = State.Search; stateTime = 0f;
+                        break;
+                    }
+                    if (Time.time > nextGrowl) { nextGrowl = Time.time + 3f; SoundRpc("growl", 0.9f); }
+                    var chaseTo = Time.time - lastSeenTime < 0.3f ? target.transform.position : lastSeen;
+                    MoveTowards(chaseTo, chaseSpeed, 0.2f);
+                    if (Vector3.Distance(Flat(target.transform.position), Flat(transform.position)) <= grabRange) Grab(target);
                     break;
 
                 case State.Carry:
                     if (target == null || target.Hold.Value != Restraint.Carried) { EndCarry(); PickRoam(); break; }
                     var den = Den.Nearest(transform.position);
                     if (den == null) { Drop(); break; }
-                    // Çırpınma yavaşlatır (en fazla %75)
                     float slow = 1f - Mathf.Min(0.75f, struggle * 0.09f);
                     if (MoveTowards(den.transform.position, carrySpeed * slow, 1.6f))
                     {
@@ -108,27 +179,16 @@ namespace ForestSurvival
             }
         }
 
-        bool Grabbable(PlayerStats p) =>
-            p != null && p.State.Value != PlayerState.Dead && Time.time >= p.GrabImmuneUntil &&
-            ((p.Hold.Value == Restraint.Trapped && Time.time - p.HoldSince >= trappedGrace) ||
-             (p.Hold.Value == Restraint.None && p.State.Value == PlayerState.Downed && Time.time - p.DownedSince >= downedGrace));
+        static Vector3 Flat(Vector3 v) { v.y = 0f; return v; }
 
-        void SearchPrey()
+        void Spot(PlayerStats p)
         {
-            if (Time.time < nextSearch) return;
-            nextSearch = Time.time + 0.5f;
-            PlayerStats best = null; float bestD = senseRange;
-            foreach (var p in PlayerStats.All)
-            {
-                if (!Grabbable(p) || AnyOtherTargets(this, p)) continue;
-                float d = Vector3.Distance(p.transform.position, transform.position);
-                if (d < bestD) { bestD = d; best = p; }
-            }
-            if (best == null) return;
-            target = best;
-            state = State.Hunt;
-            stateTime = 0f;
+            target = p;
+            lastSeen = p.transform.position; lastSeenTime = Time.time;
+            state = State.Spotted; stateTime = 0f;
             SoundRpc("growl", 1f);
+            BurstRpc(FxManager.Burst.RingAir, transform.position + Vector3.up * 2f, 1);
+            p.ToastFromServer("Taşıyıcı seni gördü! Koş ya da ağaçların arkasına saklan!");
         }
 
         void Grab(PlayerStats p)
@@ -139,6 +199,7 @@ namespace ForestSurvival
             Hits.Value = 0;
             struggle = 0f;
             escapeMeter = 0f;
+            Lunging.Value = false;
             state = State.Carry;
             stateTime = 0f;
             AnnounceRpc($"Taşıyıcı {p.DisplayName} oyuncusunu kaptı! Peşine düşün, vurun!");
@@ -158,12 +219,12 @@ namespace ForestSurvival
             if (target != null && target.Hold.Value == Restraint.Carried)
                 target.ServerDropFromCarrier(transform.position + transform.forward * 1.2f);
             EndCarry();
+            Lunging.Value = false;
             state = State.Stunned;
             stateTime = 0f;
             SoundRpc("shriek", 1f);
         }
 
-        /// <summary>Sunucu: sırttaki oyuncu çırpındı.</summary>
         /// <summary>Sunucu: sırttaki oyuncu çırpındı. strength = oyuncunun dayanıklılık oranı.</summary>
         public void ServerStruggle(float strength)
         {
@@ -193,6 +254,7 @@ namespace ForestSurvival
             else
             {
                 // Taşımıyorken vurulursa sersemleyip kaçar
+                target = null; Lunging.Value = false;
                 state = State.Stunned; stateTime = stunSeconds * 0.5f;
             }
         }
@@ -202,7 +264,7 @@ namespace ForestSurvival
         {
             FxManager.Emit(FxManager.Burst.Dust, transform.position + Vector3.up * 1.4f, 6);
             FxManager.Emit(FxManager.Burst.Blood, transform.position + Vector3.up * 1.5f, 16);
-            FxManager.Emit(FxManager.Burst.Leaves, transform.position + Vector3.up * 1.8f, 8); // yosun
+            FxManager.Emit(FxManager.Burst.Leaves, transform.position + Vector3.up * 1.8f, 8);
             GameAudio.Play("chop", transform.position + Vector3.up * 1.4f, 1f);
             if (visual != null) FxManager.Shake(visual, 8f, 0.25f);
         }

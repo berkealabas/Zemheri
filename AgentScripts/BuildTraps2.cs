@@ -53,8 +53,8 @@ public static class BuildTraps2
         var carrierPath = "Assets/_Game/Prefabs/Carrier.prefab";
         var croot = PrefabUtility.LoadPrefabContents(carrierPath);
         var c = croot.GetComponent<Carrier>();
-        c.huntSpeed = 5.2f; c.carrySpeed = 1.6f; c.hitsToDrop = 2; c.stunSeconds = 8f;
-        c.senseRange = 55f; c.trappedGrace = 8f; c.downedGrace = 4f; c.escapeAt = 14f;
+        c.roamSpeed = 2.6f; c.chaseSpeed = 6.2f; c.carrySpeed = 1.6f; c.hitsToDrop = 2; c.stunSeconds = 8f;
+        c.sightRange = 26f; c.sightAngle = 65f; c.closeSense = 5f; c.spotPause = 0.6f; c.loseAfter = 3f; c.escapeAt = 14f;
         PrefabUtility.SaveAsPrefabAsset(croot, carrierPath);
         PrefabUtility.UnloadPrefabContents(croot);
 
@@ -62,7 +62,7 @@ public static class BuildTraps2
         var lroot = PrefabUtility.LoadPrefabContents(lpath);
         var li = lroot.GetComponent<Listener>();
         li.wanderSpeed = 1.4f; li.investigateSpeed = 3f; li.lungeSpeed = 7.5f; li.lungeDistance = 9f;
-        li.lungeDuration = 1.3f; li.windup = 0.9f; li.lungeCooldown = 4f; li.killRange = 1.3f;
+        li.lungeDuration = 1.3f; li.windup = 0.9f; li.lungeCooldown = 4f; li.killRange = 1.3f; li.touchRange = 1.2f; li.huntGrab = 2.8f;
         PrefabUtility.SaveAsPrefabAsset(lroot, lpath);
         PrefabUtility.UnloadPrefabContents(lroot);
 

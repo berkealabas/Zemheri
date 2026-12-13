@@ -40,6 +40,7 @@ namespace ForestSurvival
 
         public const float CocoonSeconds = 75f;
         BearTrap heldTrap;
+        public BearTrap HeldTrap => heldTrap;
         /// <summary>Sunucu: tutulmanın başladığı an (Taşıyıcı biraz bekleyip gelsin).</summary>
         [System.NonSerialized] public float HoldSince;
         /// <summary>Sunucu: canavardan kurtulan oyuncu bir süre tekrar kapılmaz.</summary>
@@ -337,8 +338,10 @@ namespace ForestSurvival
                 TeleportOwnerRpc(heldTrap.transform.position + Vector3.up * 0.15f);
             else if (heldTrap != null && was == Restraint.InPit)
             {
-                var edge = heldTrap.transform.position + transform.right * (heldTrap.pitRadius + 0.8f);
-                edge.y = GroundAt(edge) + 0.15f;
+                // Çukurun kenarına, deliğin dışına bırak
+                var dir = Random.insideUnitCircle.normalized;
+                var edge = heldTrap.transform.position + new Vector3(dir.x, 0f, dir.y) * (heldTrap.pitRadius + 1.4f);
+                edge.y = GroundAt(edge) + 0.3f;
                 TeleportOwnerRpc(edge);
             }
             GrabImmuneUntil = Time.time + 6f;
