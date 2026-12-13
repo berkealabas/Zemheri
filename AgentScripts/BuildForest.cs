@@ -343,13 +343,13 @@ public static class BuildForest
         int dead = PlaceMany(placed, 35, 25f, PlayRadius + 8f, 4f, pos =>
         {
             var go = Decor(decor.transform, Pick(new[] { "DeadTree_1", "DeadTree_2", "DeadTree_3", "DeadTree_5", "DeadTree_6", "DeadTree_9", "DeadTree_10" }), pos, Range(0.9f, 1.3f));
-            var col = go.AddComponent<CapsuleCollider>(); col.radius = 0.3f; col.height = 4f; col.center = new Vector3(0, 2f, 0);
+            FitCapsule(go, 0.3f, 4f);
         });
         // Ormanı sıklaştıran süs ağaçları (toplanamaz, çarpışmalı)
         int denseTrees = PlaceMany(placed, 220, 30f, PlayRadius, 3.2f, pos =>
         {
             var go = Decor(decor.transform, Pick(treeModels), pos, Range(0.9f, 1.4f));
-            var col = go.AddComponent<CapsuleCollider>(); col.radius = 0.35f; col.height = 5f; col.center = new Vector3(0, 2.5f, 0);
+            FitCapsule(go, 0.35f, 5f);
         });
         // Harita kenarında yoğun ağaç duvarı (sadece görsel)
         int edge = 0;
@@ -601,6 +601,16 @@ public static class BuildForest
             col.center = new Vector3(0, Mathf.Max(rad * 0.6f, b.extents.y * 0.6f), 0);
         }
         return go;
+    }
+
+    // FBX kökleri büyük ölçekli (ör. 100) gelir: collider ölçülerini dünya metresine göre ayarla
+    static void FitCapsule(GameObject go, float radius, float height)
+    {
+        var col = go.AddComponent<CapsuleCollider>();
+        var s = go.transform.lossyScale;
+        col.radius = radius / Mathf.Max(0.0001f, Mathf.Max(s.x, s.z));
+        col.height = height / Mathf.Max(0.0001f, s.y);
+        col.center = new Vector3(0, col.height / 2f, 0);
     }
 
     static float Range(float a, float b) => a + (float)rng.NextDouble() * (b - a);
