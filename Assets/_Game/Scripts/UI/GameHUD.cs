@@ -137,7 +137,7 @@ namespace ForestSurvival
             float y = 280;
             foreach (var p in PlayerStats.All)
             {
-                GUI.Label(new Rect(W / 2 - 250, y, 500, 34), $"• {p.DisplayName} — {Names.Of(p.Role.Value)}", normal);
+                GUI.Label(new Rect(W / 2 - 250, y, 500, 34), $"• {p.DisplayName}", normal);
                 y += 36;
             }
 
@@ -149,8 +149,6 @@ namespace ForestSurvival
             }
             else GUI.Label(new Rect(0, y, W, 40), "Host'un oyunu başlatması bekleniyor...", center);
 
-            GUI.Label(new Rect(W / 2 - 300, y + 40, 600, 200),
-                "Doktor: yerdeki oyuncuyu 2 sn'de kaldırır.\nMühendis: yapılar %25 ucuz.\nAvcı ve Kaşif: yetenekleri sonraki sürümde.", small);
 
             if (GUI.Button(new Rect(20, H - 70, 160, 50), "Ayrıl")) bootstrap.Leave();
         }
@@ -223,7 +221,7 @@ namespace ForestSurvival
                     : p.Hold.Value == Restraint.InPit ? "ÇUKURDA!"
                     : p.State.Value == PlayerState.Downed ? $"YERDE {Mathf.CeilToInt(p.DownedTimeLeft.Value)}sn"
                     : $"{Mathf.CeilToInt(p.Health.Value)} can";
-                GUI.Label(new Rect(W - 222, ty + 2, 210, 24), $"{p.DisplayName} ({Names.Of(p.Role.Value)})", small);
+                GUI.Label(new Rect(W - 222, ty + 2, 210, 24), p.DisplayName, small);
                 GUI.Label(new Rect(W - 222, ty + 24, 210, 24), st, small);
                 ty += 56;
             }

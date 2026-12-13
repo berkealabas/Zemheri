@@ -19,7 +19,6 @@ namespace ForestSurvival
 
     public enum TrapKind : byte { Bear, Snare, Pit }
 
-    public enum PlayerRole : byte { Doktor, Muhendis, Avci, Kasif }
 
     public static class Names
     {
@@ -38,15 +37,6 @@ namespace ForestSurvival
             StructureType.Torch => "Meşale",
             StructureType.WaterPurifier => "Su Arıtıcı",
             _ => t.ToString()
-        };
-
-        public static string Of(PlayerRole r) => r switch
-        {
-            PlayerRole.Doktor => "Doktor",
-            PlayerRole.Muhendis => "Mühendis",
-            PlayerRole.Avci => "Avcı",
-            PlayerRole.Kasif => "Kaşif",
-            _ => r.ToString()
         };
 
         public static string Of(RuleType t) => t switch

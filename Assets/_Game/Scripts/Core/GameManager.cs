@@ -414,9 +414,6 @@ namespace ForestSurvival
             return null;
         }
 
-        public static int Discounted(int cost, bool engineer) =>
-            engineer ? Mathf.CeilToInt(cost * 0.75f) : cost;
-
         /// <summary>Sunucu: inşa isteğini doğrular ve yapıyı oluşturur. Hata mesajı ya da null döner.</summary>
         public string TryBuild(PlayerStats builder, StructureType t, Vector3 pos, float yaw)
         {
@@ -430,9 +427,8 @@ namespace ForestSurvival
             var flat = builder.transform.position; flat.y = pos.y;
             if (Vector3.Distance(flat, pos) > maxBuildDistance) return "Çok uzak.";
 
-            bool eng = builder.Role.Value == PlayerRole.Muhendis;
-            int wood = Discounted(recipe.wood, eng);
-            int stone = Discounted(recipe.stone, eng);
+            int wood = recipe.wood;
+            int stone = recipe.stone;
             if (!TeamInventory.Instance.TrySpend(wood, stone))
                 return $"Yetersiz kaynak: {wood} odun, {stone} taş gerekiyor.";
 

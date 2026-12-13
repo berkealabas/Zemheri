@@ -12,7 +12,6 @@ namespace ForestSurvival
         public float reach = 3.5f;
         public float gatherCooldown = 0.45f;
         public float reviveSeconds = 5f;
-        public float doctorReviveSeconds = 2f;
         public float buildCooldown = 0.45f;
         public float drinkAmount = 40f;
         public float eatHeal = 20f;
@@ -453,9 +452,8 @@ namespace ForestSurvival
             var gm = GameManager.Instance;
             var t = BuildMode.Value;
             var recipe = gm.Recipe(t);
-            bool eng = stats.Role.Value == PlayerRole.Muhendis;
-            int wood = GameManager.Discounted(recipe?.wood ?? 0, eng);
-            int stone = GameManager.Discounted(recipe?.stone ?? 0, eng);
+            int wood = recipe?.wood ?? 0;
+            int stone = recipe?.stone ?? 0;
 
             var cam = controller.Cam.transform;
             ghostValid = Physics.Raycast(cam.position, cam.forward, out var hit, gm.maxBuildDistance, ~0, QueryTriggerInteraction.Ignore)
@@ -587,7 +585,7 @@ namespace ForestSurvival
             if (!siteRef.TryGet(out var no)) return;
             var site = no.GetComponent<Structure>();
             if (site == null || Vector3.Distance(site.transform.position, transform.position) > reach + 3f) return;
-            int work = stats.Role.Value == PlayerRole.Muhendis ? 2 : 1;
+            int work = 1;
             site.ServerAddWork(work, OwnerClientId, transform.position);
         }
 

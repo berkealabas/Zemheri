@@ -24,7 +24,6 @@ namespace ForestSurvival
         public NetworkVariable<float> Thirst = new(MaxThirst);
         public NetworkVariable<PlayerState> State = new(PlayerState.Alive);
         public NetworkVariable<float> DownedTimeLeft = new(0f);
-        public NetworkVariable<PlayerRole> Role = new(PlayerRole.Doktor);
         public NetworkVariable<bool> Sheltered = new(false);
         public NetworkVariable<bool> InDarkness = new(false);
 
@@ -101,11 +100,6 @@ namespace ForestSurvival
             State.OnValueChanged += OnStateChanged;
             Hold.OnValueChanged += OnHoldChanged;
             All.Add(this);
-            if (IsServer)
-            {
-                // Rol, sunucuya katılma sırasına göre atanır.
-                Role.Value = (PlayerRole)((All.Count - 1) % 4);
-            }
         }
 
         public override void OnNetworkDespawn() => All.Remove(this);
