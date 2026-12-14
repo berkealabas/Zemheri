@@ -23,6 +23,9 @@ namespace ForestSurvival
         [Tooltip("Avdayken bu kadar yakındaki oyuncuyu ses çıkarmasa da yakalar")] public float huntGrab = 2.8f;
         public float touchRange = 1.2f;
         public float wanderRadius = 28f;
+        [Tooltip("Av sırasında bu kadar yol yürüdükten sonra yorulup kovalamayı bırakır (koşarak kaçılabilsin)")]
+        public float giveUpDistance = 28f;
+        [Tooltip("Vazgeçtikten sonra ayak seslerini duymazdan geldiği süre")] public float tiredSeconds = 7f;
 
         enum State { Wander, Investigate, Windup, Lunge, Sniff, Search, Rest }
         State state;
@@ -36,6 +39,8 @@ namespace ForestSurvival
         Vector3 lastHeardPos;
         int searchLeft;
         float lastHeardAt;
+        float huntTravel, deafUntil;
+        Vector3 lastPosForTravel;
 
         public override void OnNetworkSpawn()
         {
@@ -58,6 +63,15 @@ namespace ForestSurvival
         {
             if (!IsServer) return;
             stateTime += Time.deltaTime;
+
+            // Ne kadar kovaladı? Belli bir yoldan sonra yorulur ve bırakır
+            if (state == State.Wander || state == State.Rest) huntTravel = 0f;
+            else
+            {
+                huntTravel += Flat(transform.position - lastPosForTravel).magnitude;
+                if (huntTravel > giveUpDistance) { GiveUp(); }
+            }
+            lastPosForTravel = transform.position;
 
             if (state != State.Rest && state != State.Windup && state != State.Lunge && Time.time >= nextListen)
             {
@@ -139,6 +153,20 @@ namespace ForestSurvival
 
         static Vector3 Flat(Vector3 v) { v.y = 0f; return v; }
 
+        void GiveUp()
+        {
+            huntTravel = 0f;
+            deafUntil = Time.time + tiredSeconds;
+            nextLungeAllowed = Time.time + tiredSeconds;
+            SoundRpc("growl", 0.6f);
+            // Geldiği yöne, evine doğru döner
+            var r = Random.insideUnitCircle * 8f;
+            goal = home + new Vector3(r.x, 0f, r.y);
+            state = State.Wander;
+            stateTime = 0f;
+            Lunging.Value = false;
+        }
+
         void BeginSearch()
         {
             searchLeft = 3;
@@ -175,9 +203,11 @@ namespace ForestSurvival
             Vector3 bestPos = Vector3.zero;
             bool heard = false;
 
-            // Adımlar (sürekli)
+            // Adımlar (sürekli) — yorulup vazgeçtiyse bir süre adım seslerini duymazdan gelir
+            bool deaf = Time.time < deafUntil;
             foreach (var p in PlayerStats.All)
             {
+                if (deaf) break;
                 if (p == null || !p.IsAlive || p.Hold.Value == Restraint.Carried || p.Hold.Value == Restraint.Cocooned) continue;
                 float r = NoiseEvents.FootstepRadius(p);
                 if (r <= 0.5f) continue;

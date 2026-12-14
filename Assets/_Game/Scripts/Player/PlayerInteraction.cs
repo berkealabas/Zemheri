@@ -94,16 +94,16 @@ namespace ForestSurvival
                 string goal = carrying.IsSoul ? "Kamyona götür, arkadaşın dirilsin"
                             : carrying.IsPart ? "Kamyonun yanına götür ve bırak"
                             : "Odun yığınına götür";
-                Prompt = (heavy ? "ÇOK AĞIR! Biri yardım etsin  ·  " : "") + "Sol tık: fırlat  ·  Sağ tık: bırak  ·  " + goal;
-                if (GameInput.SecondaryDown()) { carrying.Drop(Vector3.zero); nextGrab = Time.time + 0.6f; }
+                Prompt = (heavy ? "ÇOK AĞIR! Biri yardım etsin  ·  " : "") + "E: bırak  ·  Sol tık: fırlat  ·  " + goal;
+                if (GameInput.InteractDown() || GameInput.SecondaryDown()) { carrying.Drop(Vector3.zero); nextGrab = Time.time + 0.6f; }
                 else if (GameInput.PrimaryDown()) { carrying.Drop(controller.Cam.transform.forward); nextGrab = Time.time + 1.2f; }
                 return;
             }
             // Başkasının büyük kütüğüne yardım ediyorsa
             if (helpingLog != null)
             {
-                Prompt = "Taşımaya yardım ediyorsun  ·  yanında kal  ·  Sağ tık: bırak";
-                if (GameInput.SecondaryDown()) { helpingLog.ReleaseRpc(); helpingLog = null; }
+                Prompt = "Taşımaya yardım ediyorsun  ·  yanında kal  ·  E: bırak";
+                if (GameInput.InteractDown() || GameInput.SecondaryDown()) { helpingLog.ReleaseRpc(); helpingLog = null; }
                 return;
             }
 
@@ -183,15 +183,15 @@ namespace ForestSurvival
             {
                 if (!log.IsCarried)
                 {
-                    Prompt = log.IsSoul ? "Sol tık: Ruhu al (kamyona götür, arkadaşın dirilsin)"
-                           : log.IsPart ? (log.IsBig ? $"Sol tık: {log.partName} kaldır (çok ağır, iki kişiyle taşıyın)" : $"Sol tık: {log.partName} al")
-                           : log.IsBig ? "Sol tık: Büyük kütüğü kaldır (tek başına çok ağır)" : "Sol tık: Kütüğü al";
-                    if (GameInput.PrimaryDown() && Time.time >= nextGrab) { log.GrabRpc(); nextGrab = Time.time + 0.4f; }
+                    Prompt = log.IsSoul ? "E: Ruhu al (kamyona götür, arkadaşın dirilsin)"
+                           : log.IsPart ? (log.IsBig ? $"E: {log.partName} kaldır (çok ağır, iki kişiyle taşıyın)" : $"E: {log.partName} al")
+                           : log.IsBig ? "E: Büyük kütüğü kaldır (tek başına çok ağır)" : "E: Kütüğü al";
+                    if (GameInput.InteractDown() && Time.time >= nextGrab) { log.GrabRpc(); nextGrab = Time.time + 0.4f; }
                 }
                 else if (log.IsBig && !log.CarriedByLocal)
                 {
-                    Prompt = "Sol tık: Taşımaya yardım et";
-                    if (GameInput.PrimaryDown()) { log.GrabRpc(); helpingLog = log; }
+                    Prompt = "E: Taşımaya yardım et";
+                    if (GameInput.InteractDown()) { log.GrabRpc(); helpingLog = log; }
                 }
                 return;
             }
@@ -233,15 +233,15 @@ namespace ForestSurvival
             var purifier = hit.collider.GetComponentInParent<WaterPurifier>();
             if (purifier != null && purifier.Ready)
             {
-                Prompt = $"Sol tık: Arıtılmış suyu al ({purifier.Stored.Value})";
-                if (GameInput.PrimaryDown()) CollectPurifierRpc(purifier.NetworkObject);
+                Prompt = $"E: Arıtılmış suyu al ({purifier.Stored.Value})";
+                if (GameInput.InteractDown()) CollectPurifierRpc(purifier.NetworkObject);
                 return;
             }
 
             if (hit.collider.GetComponentInParent<WaterSource>() != null)
             {
-                Prompt = "Sol tık: Su doldur";
-                if (GameInput.PrimaryDown()) CollectWaterRpc();
+                Prompt = "E: Su doldur";
+                if (GameInput.InteractDown()) CollectWaterRpc();
             }
         }
 

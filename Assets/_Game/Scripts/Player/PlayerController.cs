@@ -32,10 +32,6 @@ namespace ForestSurvival
         /// <summary>Ayak sesi için yürüyüş: 0 durmuş/havada, 1 çömelerek, 2 yürüyerek, 3 koşarak.</summary>
         public NetworkVariable<byte> Gait = new(0,
             NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
-        /// <summary>Kameranın baktığı yön (Heykel'in "biri bana bakıyor mu" kontrolü için).</summary>
-        public NetworkVariable<Vector3> LookDir = new(Vector3.forward,
-            NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
-        float nextLookSync;
 
         /// <summary>Gözün dünyadaki yaklaşık yeri (her makinede).</summary>
         public Vector3 EyePosition
@@ -190,12 +186,6 @@ namespace ForestSurvival
                     shake = Mathf.MoveTowards(shake, 0f, Time.deltaTime * 2.5f);
                 }
                 playerCamera.transform.localPosition = lp;
-                // Bakış yönünü paylaş (saniyede en çok 20 kez, 1.5°'den fazla değiştiyse)
-                if (Time.time >= nextLookSync)
-                {
-                    var f = playerCamera.transform.forward;
-                    if (Vector3.Angle(f, LookDir.Value) > 1.5f) { LookDir.Value = f; nextLookSync = Time.time + 0.05f; }
-                }
             }
 
             // Kapan / canavar sırtı / koza: yürüyemez, sadece etrafa bakar

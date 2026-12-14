@@ -44,7 +44,6 @@ namespace ForestSurvival
         public NetworkObject pitPrefab;
         public NetworkObject listenerPrefab;
         public NetworkObject carrierPrefab;
-        public NetworkObject statuePrefab;
         public NetworkObject[] partPrefabs;
         [Tooltip("Ölen oyuncunun ruhu: kamyona getirilince oyuncu dirilir")] public NetworkObject soulPrefab;
         [Tooltip("Tuzak ve parçaların kampa/kamyona en az uzaklığı")] public float safeRadius = 16f;
@@ -556,11 +555,6 @@ namespace ForestSurvival
                 var den = Den.All.Count > 0 ? Den.All[i % Den.All.Count].transform.position : Vector3.zero;
                 var pos = den + new Vector3(2f, 0, 2f); pos.y = Ground(pos);
                 Instantiate(carrierPrefab, pos, Quaternion.identity).Spawn(true);
-            }
-            for (int i = 0; i < r.statueCount + (players >= 5 ? 1 : 0) && statuePrefab != null; i++)
-            {
-                var pos = RandomSpot(null, 50f, runAreaRadius * 0.85f, truckPos, 25f, 0f);
-                Instantiate(statuePrefab, pos, Quaternion.Euler(0, Random.Range(0f, 360f), 0)).Spawn(true);
             }
         }
 
