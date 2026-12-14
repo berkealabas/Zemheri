@@ -302,7 +302,12 @@ namespace ForestSurvival
         // ---------- Kurtarma mini oyunu (tek atış) ----------
 
         const float RescueZone = 0.1f;      // kırmızı bölge genişliği (çubuğun %10'u)
-        const float RescueSpeed = 2.8f;     // ibre hızı (çubuk/sn)
+        const float RescueSpeed = 3.2f;     // ibre hızı (çubuk/sn)
+        // Koza: kendi kurtulma oyunu gibi 3 isabet, 3 kademe
+        static readonly float[] CocoonSpeeds = { 1.9f, 2.3f, 2.7f };
+        static readonly float[] CocoonZones = { 0.2f, 0.17f, 0.14f };
+        float rZoneW = RescueZone;
+        int rStage = -1;
         const float RescueMissWait = 0.8f;  // ıskadan sonra bekleme
         PlayerStats rescueTarget;
         bool rescueVisible;
@@ -314,22 +319,28 @@ namespace ForestSurvival
         void RescueGame(PlayerStats target, string title)
         {
             rescueVisible = true;
-            rTitle = title;
+            bool multi = target.Hold.Value == Restraint.Cocooned;
+            int stage = multi ? Mathf.Clamp(Mathf.FloorToInt(target.ReleaseProgress.Value / 0.33f + 0.01f), 0, 2) : -1;
+            float speed = multi ? CocoonSpeeds[stage] : RescueSpeed;
+            rZoneW = multi ? CocoonZones[stage] : RescueZone;
+            if (multi && stage != rStage) { rZone = Random.Range(0.25f, 0.9f); rSentAt = -10f; }
+            rStage = stage;
+            rTitle = multi ? $"{title}  ·  {stage}/3" : title;
             if (target != rescueTarget)
             {
                 rescueTarget = target;
                 rNeedle = 0f; rDir = 1f; rLockUntil = 0f; rSentAt = -10f;
                 rZone = Random.Range(0.3f, 0.9f);
             }
-            rNeedle += rDir * RescueSpeed * Time.deltaTime;
+            rNeedle += rDir * speed * Time.deltaTime;
             if (rNeedle > 1f) { rNeedle = 1f; rDir = -1f; }
             if (rNeedle < 0f) { rNeedle = 0f; rDir = 1f; }
 
             if (Time.time < rLockUntil) { Prompt = "Iskaladın! Bir saniye..."; return; }
             Prompt = $"{title}: ibre kırmızıdayken SOL TIK";
-            if (!GameInput.PrimaryDown() || Time.time - rSentAt < 0.6f) return;
+            if (!GameInput.PrimaryDown() || Time.time - rSentAt < (multi ? 0.25f : 0.6f)) return;
 
-            bool ok = Mathf.Abs(rNeedle - rZone) <= RescueZone / 2f + 0.012f;
+            bool ok = Mathf.Abs(rNeedle - rZone) <= rZoneW / 2f + 0.012f;
             rFlash = Time.time; rFlashGood = ok;
             if (ok)
             {
@@ -362,7 +373,7 @@ namespace ForestSurvival
             GUI.color = locked ? new Color(0.18f, 0.18f, 0.2f, 1f) : new Color(0.27f, 0.27f, 0.3f, 1f);
             GUI.DrawTexture(bar, white);
             GUI.color = locked ? new Color(0.4f, 0.12f, 0.1f, 1f) : new Color(0.9f, 0.15f, 0.12f, 1f);
-            GUI.DrawTexture(new Rect(bar.x + (rZone - RescueZone / 2f) * bw, bar.y, RescueZone * bw, bh), white);
+            GUI.DrawTexture(new Rect(bar.x + (rZone - rZoneW / 2f) * bw, bar.y, rZoneW * bw, bh), white);
             GUI.color = locked ? new Color(1, 1, 1, 0.35f) : Color.white;
             GUI.DrawTexture(new Rect(bar.x + rNeedle * bw - 3 * s, bar.y - 5 * s, 6 * s, bh + 10 * s), white);
             if (Time.time - rFlash < 0.25f)

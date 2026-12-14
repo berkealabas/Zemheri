@@ -16,8 +16,8 @@ namespace ForestSurvival
         public const float MaxThirst = 100f;
         public const float DownedDuration = 60f;
         /// <summary>İpte asılıyken / çukurdayken Leşçi'nin gelip öldürmesine kalan süre.</summary>
-        public const float HangKillTime = 25f;
-        public const float PitKillTime = 30f;
+        public const float HangKillTime = 16f;
+        public const float PitKillTime = 20f;
 
         [Tooltip("Susuzluk çubuğunun normalde kaç saniyede biteceği.")]
         public float thirstSeconds = 300f;
@@ -218,8 +218,7 @@ namespace ForestSurvival
                 ReleaseProgress.Value = Mathf.Min(1f, ReleaseProgress.Value + rate * dt);
                 if (ReleaseProgress.Value >= 1f) ServerFree();
             }
-            else if (ReleaseProgress.Value > 0f && Hold.Value == Restraint.Cocooned)
-                ReleaseProgress.Value = Mathf.Max(0f, ReleaseProgress.Value - dt * 0.15f); // koza: bırakılırsa yavaşça geri örülür
+            // (koza artık 3 isabetli mini oyunla açılıyor; ilerleme geri gitmez)
         }
 
         /// <summary>Sunucu: bir oyuncu (ya da kendisi) kurtarma tuşuna basılı tutuyor.</summary>
@@ -233,11 +232,20 @@ namespace ForestSurvival
         ulong lastRescuer = ulong.MaxValue;
 
         /// <summary>Sunucu: bir arkadaş kurtarma mini oyununu tutturdu. Tek isabet yeter.</summary>
+        float nextHelperHit;
         public bool ServerHelperRescue(ulong helper)
         {
             if (!IsServer || helper == OwnerClientId) return false;
             if (State.Value == PlayerState.Downed && Hold.Value == Restraint.None) return Revive();
             if (Hold.Value == Restraint.None || Hold.Value == Restraint.Carried) return false;
+            if (Hold.Value == Restraint.Cocooned)
+            {
+                // Koza: 3 isabet gerekir
+                if (Time.time < nextHelperHit) return false;
+                nextHelperHit = Time.time + 0.2f;
+                ReleaseProgress.Value = Mathf.Min(1f, ReleaseProgress.Value + 0.34f);
+                if (ReleaseProgress.Value < 1f) return false;
+            }
             rescuerTick[helper] = Time.time;
             lastRescuer = helper;
             ServerFree();
