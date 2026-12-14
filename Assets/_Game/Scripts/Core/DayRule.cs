@@ -37,7 +37,7 @@ namespace ForestSurvival
         [Header("Kaçış turu (QuestType.RepairTruck)")]
         [Tooltip("0 = GameManager'ın varsayılanı")] public float dayDurationOverride = 0f;
         [Tooltip("0 = GameManager'ın varsayılanı")] public float nightDurationOverride = 0f;
-        public int trapCount = 18;
+        public int trapCount = 32;
         public int listenerCount = 2;
         public int carrierCount = 1;
 

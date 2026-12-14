@@ -302,7 +302,7 @@ namespace ForestSurvival
         // ---------- Kurtarma mini oyunu (tek atış) ----------
 
         const float RescueZone = 0.1f;      // kırmızı bölge genişliği (çubuğun %10'u)
-        const float RescueSpeed = 2.3f;     // ibre hızı (çubuk/sn)
+        const float RescueSpeed = 2.8f;     // ibre hızı (çubuk/sn)
         const float RescueMissWait = 0.8f;  // ıskadan sonra bekleme
         PlayerStats rescueTarget;
         bool rescueVisible;

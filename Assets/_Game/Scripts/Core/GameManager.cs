@@ -512,7 +512,7 @@ namespace ForestSurvival
                 }
 
             // Ayı kapanları: parçaların çevresine biraz daha sık
-            int traps = r.trapCount + players * 2;
+            int traps = r.trapCount + players * 3;
             var trapSpots = new List<Vector3>();
             for (int i = 0; i < traps && bearTrapPrefab != null; i++)
             {

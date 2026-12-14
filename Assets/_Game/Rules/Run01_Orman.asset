@@ -29,7 +29,7 @@ MonoBehaviour:
   gatherMultiplier: 1
   dayDurationOverride: 600
   nightDurationOverride: 240
-  trapCount: 18
+  trapCount: 32
   listenerCount: 2
   carrierCount: 1
   gravityMultiplier: 1
