@@ -18,6 +18,7 @@ namespace ForestSurvival
         int hits;
         float flashTime; bool flashGood;
         bool active;
+        Restraint lastHold;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot()
@@ -51,7 +52,10 @@ namespace ForestSurvival
         void Update()
         {
             var me = Local();
-            bool want = me != null && me.Hold.Value == Restraint.Trapped && me.IsAlive;
+            var h = me != null ? me.Hold.Value : Restraint.None;
+            bool want = me != null && me.IsAlive && (h == Restraint.Trapped || h == Restraint.Hanging || h == Restraint.InPit);
+            if (want && active && h != lastHold) Restart();
+            lastHold = h;
             if (want && !active) Restart();
             active = want;
             if (!active) return;
@@ -113,7 +117,13 @@ namespace ForestSurvival
             GUI.color = Color.white;
             var st = new GUIStyle { font = font, fontSize = Mathf.RoundToInt(24 * s), alignment = TextAnchor.MiddleCenter };
             st.normal.textColor = new Color(1f, 0.85f, 0.5f);
-            GUI.Label(new Rect(bar.x, bar.y - 42 * s, bw, 36 * s), "KAPANI ZORLA: ibre kırmızıdayken SOL TIK  ·  ıska = can + gürültü", st);
+            string title = me.Hold.Value switch
+            {
+                Restraint.Hanging => $"İPİ KES: ibre kırmızıdayken SOL TIK  ·  Leşçi {Mathf.CeilToInt(me.HoldTimeLeft.Value)} sn",
+                Restraint.InPit => $"TIRMAN: ibre kırmızıdayken SOL TIK  ·  Leşçi {Mathf.CeilToInt(me.HoldTimeLeft.Value)} sn",
+                _ => "KAPANI ZORLA: ibre kırmızıdayken SOL TIK  ·  ıska = can + gürültü"
+            };
+            GUI.Label(new Rect(bar.x, bar.y - 42 * s, bw, 36 * s), title, st);
         }
     }
 }

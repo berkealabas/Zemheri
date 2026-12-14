@@ -44,6 +44,7 @@ namespace ForestSurvival
         public NetworkObject pitPrefab;
         public NetworkObject listenerPrefab;
         public NetworkObject carrierPrefab;
+        public NetworkObject scavengerPrefab;
         public NetworkObject[] partPrefabs;
         [Tooltip("Ölen oyuncunun ruhu: kamyona getirilince oyuncu dirilir")] public NetworkObject soulPrefab;
         [Tooltip("Tuzak ve parçaların kampa/kamyona en az uzaklığı")] public float safeRadius = 16f;
@@ -559,10 +560,20 @@ namespace ForestSurvival
         }
 
         /// <summary>Sunucu: oyuncu öldü. Kaçış turunda yerinde bir ruh bırakır.</summary>
-        public void ServerOnPlayerDied(PlayerStats p)
+        /// <summary>Sunucu: ipe asılan / çukura düşen oyuncu için Leşçi çıkar.</summary>
+        public void ServerSpawnScavenger(PlayerStats p, float totalTime)
+        {
+            if (!IsServer || scavengerPrefab == null || p == null || !IsPlaying) return;
+            foreach (var m in Monster.All) if (m is Scavenger sc && sc.Target == p) return; // zaten biri geliyor
+            var no = Instantiate(scavengerPrefab, p.transform.position, Quaternion.identity);
+            no.GetComponent<Scavenger>().ServerInit(p, totalTime);
+            no.Spawn(true);
+        }
+
+        public void ServerOnPlayerDied(PlayerStats p, Vector3? at = null)
         {
             if (!IsServer || !IsRun || soulPrefab == null || p == null) return;
-            var pos = p.transform.position + Vector3.up * 0.8f;
+            var pos = (at ?? p.transform.position) + Vector3.up * 0.8f;
             var no = Instantiate(soulPrefab, pos, Quaternion.identity);
             var log = no.GetComponent<Log>();
             if (log != null) log.SoulOf.Value = p.OwnerClientId;

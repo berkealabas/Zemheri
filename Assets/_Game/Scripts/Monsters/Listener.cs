@@ -24,7 +24,7 @@ namespace ForestSurvival
         public float touchRange = 1.2f;
         public float wanderRadius = 28f;
         [Tooltip("Av sırasında bu kadar yol yürüdükten sonra yorulup kovalamayı bırakır (koşarak kaçılabilsin)")]
-        public float giveUpDistance = 28f;
+        public float giveUpDistance = 55f;
         [Tooltip("Vazgeçtikten sonra ayak seslerini duymazdan geldiği süre")] public float tiredSeconds = 7f;
 
         enum State { Wander, Investigate, Windup, Lunge, Sniff, Search, Rest }

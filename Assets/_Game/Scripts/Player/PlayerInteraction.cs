@@ -158,7 +158,9 @@ namespace ForestSurvival
             var mon = hit.collider.GetComponentInParent<Monster>();
             if (mon != null)
             {
-                Prompt = mon is Carrier ? "Sol tık: Vur (sırtında biri varsa 3 vuruşta düşürür)" : "Sol tık: Vur (dikkat, sese gelir!)";
+                Prompt = mon is Carrier ? "Sol tık: Vur (sırtında biri varsa 2 vuruşta düşürür)"
+                       : mon is Scavenger ? "Sol tık: Leşçi'ye vur! (geri çekilir, arkadaşına zaman kazandırır)"
+                       : "Sol tık: Vur (dikkat, sese gelir!)";
                 if (GameInput.PrimaryDown() && Time.time >= nextAttack)
                 {
                     nextAttack = Time.time + 0.5f;
@@ -271,18 +273,10 @@ namespace ForestSurvival
                     }
                     break;
                 case Restraint.Hanging:
-                    Prompt = $"BAŞ AŞAĞI ASILDIN!  Arkadaşın gelip ipi kesmeli · ip {Mathf.CeilToInt(stats.HoldTimeLeft.Value)} sn sonra kopar";
+                    Prompt = $"BAŞ AŞAĞI ASILDIN!  Mini oyunla ipi kes ya da arkadaşın indirsin · Leşçi {Mathf.CeilToInt(stats.HoldTimeLeft.Value)} sn";
                     break;
                 case Restraint.InPit:
-                    Prompt = controller.Stamina >= 8f
-                        ? $"ÇUKURDASIN!  Space'e bas: tırman ({Mathf.RoundToInt(stats.ReleaseProgress.Value * 100f)}%) · arkadaşın seni çekebilir"
-                        : "ÇUKURDASIN!  Gücün kalmadı, biraz soluklan...";
-                    if (GameInput.JumpDown() && Time.time >= nextStruggle)
-                    {
-                        nextStruggle = Time.time + 0.12f;
-                        float strength = controller.Stamina / controller.maxStamina;
-                        if (controller.SpendStamina(8f)) { stats.ClimbRpc(0.4f + 0.6f * strength); controller.AddShake(0.08f); }
-                    }
+                    Prompt = $"ÇUKURDASIN!  Mini oyunla tırman ya da arkadaşın çeksin · Leşçi {Mathf.CeilToInt(stats.HoldTimeLeft.Value)} sn";
                     break;
                 case Restraint.Cocooned:
                     Prompt = $"KOZADASIN!  {Mathf.CeilToInt(stats.HoldTimeLeft.Value)} sn  ·  Arkadaşların ine gelip yırtmalı";

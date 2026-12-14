@@ -15,6 +15,9 @@ namespace ForestSurvival
         public const float MaxHealth = 100f;
         public const float MaxThirst = 100f;
         public const float DownedDuration = 60f;
+        /// <summary>İpte asılıyken / çukurdayken Leşçi'nin gelip öldürmesine kalan süre.</summary>
+        public const float HangKillTime = 25f;
+        public const float PitKillTime = 30f;
 
         [Tooltip("Susuzluk çubuğunun normalde kaç saniyede biteceği.")]
         public float thirstSeconds = 300f;
@@ -177,7 +180,13 @@ namespace ForestSurvival
                     screamTimer -= dt;
                     if (screamTimer <= 0f) { screamTimer = 5f; NoiseEvents.Emit(transform.position, 30f, this); ScreamRpc(); }
                     HoldTimeLeft.Value -= dt;
-                    if (HoldTimeLeft.Value <= 0f) { ServerFree(); Damage(8f); return; } // ip koptu, düştü
+                    if (HoldTimeLeft.Value <= 0f) { ServerKillHeld("Leşçi seni ipte yakaladı..."); return; }
+                    break;
+                case Restraint.InPit:
+                    screamTimer -= dt;
+                    if (screamTimer <= 0f) { screamTimer = 6f; NoiseEvents.Emit(transform.position, 25f, this); ScreamRpc(); }
+                    HoldTimeLeft.Value -= dt;
+                    if (HoldTimeLeft.Value <= 0f) { ServerKillHeld("Leşçi çukura indi..."); return; }
                     break;
                 case Restraint.Cocooned:
                     HoldTimeLeft.Value -= dt;
@@ -241,13 +250,14 @@ namespace ForestSurvival
             heldTrap = trap;
             Hold.Value = Restraint.Hanging;
             HoldSince = Time.time;
-            HoldTimeLeft.Value = 25f;
+            HoldTimeLeft.Value = HangKillTime;
             ReleaseProgress.Value = 0f;
             rescuerTick.Clear();
             screamTimer = 0.3f;
             GameManager.Instance?.ReportStat("trap");
             TeleportOwnerRpc(trap.HangPoint - Vector3.up * 1.0f);
-            ToastFromServer("İP TUZAĞI! Baş aşağı asıldın. Arkadaşın gelip ipi kesmeli, yoksa ip kopunca düşersin.");
+            ToastFromServer("İP TUZAĞI! Baş aşağı asıldın. Mini oyunla ipi kes ya da arkadaşın indirsin — Leşçi geliyor!");
+            GameManager.Instance?.ServerSpawnScavenger(this, HangKillTime);
         }
 
         public void ServerPit(BearTrap trap)
@@ -260,7 +270,9 @@ namespace ForestSurvival
             rescuerTick.Clear();
             GameManager.Instance?.ReportStat("trap");
             TeleportOwnerRpc(trap.PitBottom + Vector3.up * 0.05f);
-            ToastFromServer("ÇUKURA DÜŞTÜN! Space'e bas: tırman (dayanıklılık harcar). Arkadaşın seni çekebilir.");
+            ToastFromServer("ÇUKURA DÜŞTÜN! Mini oyunla tırman ya da arkadaşın çeksin — Leşçi geliyor!");
+            HoldTimeLeft.Value = PitKillTime;
+            GameManager.Instance?.ServerSpawnScavenger(this, PitKillTime);
         }
 
         /// <summary>Sahip: çukurda tırmanma hamlesi. strength = dayanıklılık oranı (0..1).</summary>
@@ -334,21 +346,47 @@ namespace ForestSurvival
             TeleportOwnerRpc(at);
         }
 
-        void ServerFree()
+        /// <summary>Sunucu: ipte/çukurda süresi biten oyuncu ölür (kurtarılmadı).</summary>
+        void ServerKillHeld(string msg)
+        {
+            ServerFree(silent: true);
+            State.Value = PlayerState.Dead;
+            Health.Value = 0f;
+            GameManager.Instance?.ReportDied();
+            GameManager.Instance?.ServerOnPlayerDied(this, lastReleasePos);
+            ToastFromServer(msg);
+        }
+
+        /// <summary>Sunucu: Leşçi'ye vuruldu, kurbanın süresi uzar.</summary>
+        public void ServerAddHoldTime(float seconds, float max)
+        {
+            if (!IsServer) return;
+            if (Hold.Value != Restraint.Hanging && Hold.Value != Restraint.InPit) return;
+            HoldTimeLeft.Value = Mathf.Min(max, HoldTimeLeft.Value + seconds);
+        }
+
+        Vector3 lastReleasePos;
+
+        void ServerFree(bool silent = false)
         {
             var was = Hold.Value;
-            if (lastRescuer != ulong.MaxValue && rescuerTick.TryGetValue(lastRescuer, out var tk) && Time.time - tk < 0.5f)
+            lastReleasePos = transform.position;
+            if (!silent && lastRescuer != ulong.MaxValue && rescuerTick.TryGetValue(lastRescuer, out var tk) && Time.time - tk < 0.5f)
                 GameManager.Instance?.ReportStat("rescue");
             lastRescuer = ulong.MaxValue;
             // Asılıyken ya da çukurdayken: yere / çukurun kenarına bırak
             if (heldTrap != null && was == Restraint.Hanging)
-                TeleportOwnerRpc(heldTrap.transform.position + Vector3.up * 0.15f);
+            {
+                lastReleasePos = heldTrap.transform.position + Vector3.up * 0.15f;
+                TeleportOwnerRpc(lastReleasePos);
+            }
             else if (heldTrap != null && was == Restraint.InPit)
             {
                 // Çukurun kenarına, deliğin dışına bırak
                 var dir = Random.insideUnitCircle.normalized;
                 var edge = heldTrap.transform.position + new Vector3(dir.x, 0f, dir.y) * (heldTrap.pitRadius + 1.4f);
                 edge.y = GroundAt(edge) + 0.3f;
+                lastReleasePos = edge;
                 TeleportOwnerRpc(edge);
             }
             GrabImmuneUntil = Time.time + 6f;
@@ -358,6 +396,7 @@ namespace ForestSurvival
             rescuerTick.Clear();
             heldTrap = null;
             if (was == Restraint.Cocooned && State.Value == PlayerState.Downed) Revive();
+            if (silent) return;
             FreedRpc(was switch
             {
                 Restraint.Trapped => "Kapan açıldı!",
@@ -395,12 +434,19 @@ namespace ForestSurvival
         [Rpc(SendTo.Server)]
         public void SkillCheckRpc(bool success)
         {
-            if (Hold.Value != Restraint.Trapped || !IsAlive || Time.time < nextSkill) return;
+            var h = Hold.Value;
+            if ((h != Restraint.Trapped && h != Restraint.Hanging && h != Restraint.InPit) || !IsAlive || Time.time < nextSkill) return;
             nextSkill = Time.time + 0.3f;
             if (success)
             {
                 ReleaseProgress.Value = Mathf.Min(1f, ReleaseProgress.Value + 0.34f);
                 if (ReleaseProgress.Value >= 1f) ServerFree();
+            }
+            else if (h != Restraint.Trapped)
+            {
+                // İpte/çukurda ıska: can gitmez ama ilerleme geriler ve ses çıkar
+                ReleaseProgress.Value = Mathf.Max(0f, ReleaseProgress.Value - 0.1f);
+                NoiseEvents.Emit(transform.position, 22f, this);
             }
             else
             {

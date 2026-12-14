@@ -62,7 +62,7 @@ namespace ForestSurvival
                 if (p.Hold.Value == Restraint.Cocooned) { status = $"KOZADA {Mathf.CeilToInt(p.HoldTimeLeft.Value)} sn"; c = Cocoon; }
                 else if (p.Hold.Value == Restraint.Carried) { status = "TAŞINIYOR!"; c = Danger; }
                 else if (p.Hold.Value == Restraint.Hanging) { status = $"ASILI! ipi kes ({Mathf.CeilToInt(p.HoldTimeLeft.Value)} sn)"; c = Warn; }
-                else if (p.Hold.Value == Restraint.InPit) { status = "ÇUKURDA! yukarı çek"; c = Warn; }
+                else if (p.Hold.Value == Restraint.InPit) { status = $"ÇUKURDA! yukarı çek ({Mathf.CeilToInt(p.HoldTimeLeft.Value)} sn)"; c = Warn; }
                 else if (p.Hold.Value == Restraint.Trapped) { status = p.State.Value == PlayerState.Downed ? $"KAPANDA, YERDE {Mathf.CeilToInt(p.DownedTimeLeft.Value)} sn" : "KAPANDA!"; c = Warn; }
                 else if (p.State.Value == PlayerState.Downed) { status = $"YERDE {Mathf.CeilToInt(p.DownedTimeLeft.Value)} sn"; c = Danger; }
                 else { status = ""; c = Friend; urgent = false; }

@@ -217,8 +217,8 @@ namespace ForestSurvival
                     : p.Hold.Value == Restraint.Cocooned ? $"KOZADA {Mathf.CeilToInt(p.HoldTimeLeft.Value)}sn"
                     : p.Hold.Value == Restraint.Carried ? "TAŞINIYOR!"
                     : p.Hold.Value == Restraint.Trapped ? $"KAPANDA ({Mathf.CeilToInt(p.Health.Value)} can)"
-                    : p.Hold.Value == Restraint.Hanging ? "ASILI KALDI!"
-                    : p.Hold.Value == Restraint.InPit ? "ÇUKURDA!"
+                    : p.Hold.Value == Restraint.Hanging ? $"ASILI! {Mathf.CeilToInt(p.HoldTimeLeft.Value)}sn"
+                    : p.Hold.Value == Restraint.InPit ? $"ÇUKURDA! {Mathf.CeilToInt(p.HoldTimeLeft.Value)}sn"
                     : p.State.Value == PlayerState.Downed ? $"YERDE {Mathf.CeilToInt(p.DownedTimeLeft.Value)}sn"
                     : $"{Mathf.CeilToInt(p.Health.Value)} can";
                 GUI.Label(new Rect(W - 222, ty + 2, 210, 24), p.DisplayName, small);
