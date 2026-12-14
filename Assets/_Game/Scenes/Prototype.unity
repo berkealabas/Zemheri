@@ -750611,6 +750611,7 @@ MonoBehaviour:
   pitPrefab: {fileID: 2726241269543275937, guid: b3ee99111830cd04081af0638097877c, type: 3}
   listenerPrefab: {fileID: 1338513452544574963, guid: 0a943624961c7b843a680f2dfd5a8049, type: 3}
   carrierPrefab: {fileID: 5453664337822476489, guid: 2bb52be8654fcfe4ebf17015939af0e7, type: 3}
+  statuePrefab: {fileID: 7908699509528411217, guid: ffb3784ceae213d41aac174fc1b53f34, type: 3}
   partPrefabs:
   - {fileID: 8582536968111940735, guid: f6fa0850a666eb04e8e9cef5bf110d6a, type: 3}
   - {fileID: 3679998682643708424, guid: 47c4d19e17e457a4aa7d57929eba562b, type: 3}

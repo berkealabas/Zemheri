@@ -40,6 +40,7 @@ namespace ForestSurvival
         public int trapCount = 18;
         public int listenerCount = 2;
         public int carrierCount = 1;
+        [Tooltip("Bakılmadığında yürüyen taş heykel")] public int statueCount = 1;
 
         [Header("Çılgınlık")]
         [Tooltip("1 = normal. 0.35 = ay yüzeyi gibi: uzun zıplamalar, uçuşan kütükler.")]

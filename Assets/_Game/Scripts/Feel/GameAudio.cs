@@ -186,6 +186,22 @@ namespace ForestSurvival
                     }
                     break;
                 }
+                case "grind": // heykel: taşın taşa sürtünmesi, boğuk gıcırtı
+                {
+                    d = Buf(0.45f); float lp = 0f, lp2 = 0f;
+                    for (int i = 0; i < d.Length; i++)
+                    {
+                        float t = i / (float)Rate;
+                        float n = Noise();
+                        lp += (n - lp) * 0.05f;          // derin gürültü
+                        lp2 += (n - lp2) * 0.35f;
+                        float grit = (n - lp2) * (0.5f + 0.5f * Mathf.Sin(2f * Mathf.PI * 31f * t + Mathf.Sin(2f * Mathf.PI * 7f * t) * 3f));
+                        float env = Mathf.SmoothStep(0f, 1f, t / 0.06f) * Mathf.SmoothStep(0f, 1f, (0.45f - t) / 0.12f);
+                        float hum = Mathf.Sin(2f * Mathf.PI * (52f + 6f * Mathf.Sin(2f * Mathf.PI * 3f * t)) * t);
+                        d[i] = (lp * 2.6f + grit * 0.35f + hum * 0.25f) * env;
+                    }
+                    break;
+                }
                 case "rustle": // çalı hışırtısı
                 {
                     d = Buf(0.32f); float lp = 0f;
