@@ -4,7 +4,7 @@ namespace ForestSurvival
 {
     /// <summary>
     /// Kapana yakalanınca kendi başına kurtulma: gidip gelen ibre kırmızı bölgedeyken sol tıkla.
-    /// 3 isabet = kapan açılır. Iska: 5 can + çığlık (canavarlar duyar). Her isabette ibre hızlanır, bölge daralır.
+    /// 3 isabet = kapan açılır. Iska: 5 can. 3 kademe: her isabette biraz hızlanır, bölge biraz daralır; son kademe zor ama yapılabilir.
     /// Arkadaşlar yine E basılı tutarak çok daha hızlı açabilir.
     /// </summary>
     public class TrapMinigame : MonoBehaviour
@@ -43,9 +43,13 @@ namespace ForestSurvival
 
         void Restart()
         {
-            hits = 0; speed = 0.75f; zoneWidth = 0.26f; needle = 0f; dir = 1f;
+            hits = 0; speed = Speeds[0]; zoneWidth = Zones[0]; needle = 0f; dir = 1f;
             NewZone();
         }
+
+        // 3 kademe: kolay → orta → zor (son kademe zor ama yapılabilir). Iskalamak kademeyi değiştirmez.
+        static readonly float[] Speeds = { 0.7f, 0.85f, 1.0f };
+        static readonly float[] Zones = { 0.26f, 0.21f, 0.17f };
 
         void NewZone() => zoneCenter = Random.Range(0.2f, 0.8f);
 
@@ -72,8 +76,9 @@ namespace ForestSurvival
                 if (ok)
                 {
                     hits++;
-                    speed *= 1.15f;
-                    zoneWidth = Mathf.Max(0.14f, zoneWidth * 0.85f);
+                    int lvl = Mathf.Min(hits, Speeds.Length - 1);
+                    speed = Speeds[lvl];
+                    zoneWidth = Zones[lvl];
                     NewZone();
                     GameAudio.Play("click", null, 1f);
                     GameAudio.Play("snap", null, 0.35f, 0.2f);
@@ -121,7 +126,7 @@ namespace ForestSurvival
             {
                 Restraint.Hanging => $"İPİ KES: ibre kırmızıdayken SOL TIK  ·  Leşçi {Mathf.CeilToInt(me.HoldTimeLeft.Value)} sn",
                 Restraint.InPit => $"TIRMAN: ibre kırmızıdayken SOL TIK  ·  Leşçi {Mathf.CeilToInt(me.HoldTimeLeft.Value)} sn",
-                _ => "KAPANI ZORLA: ibre kırmızıdayken SOL TIK  ·  ıska = can + gürültü"
+                _ => "KAPANI ZORLA: ibre kırmızıdayken SOL TIK  ·  ıska = can gider"
             };
             GUI.Label(new Rect(bar.x, bar.y - 42 * s, bw, 36 * s), title, st);
         }

@@ -218,6 +218,19 @@ namespace ForestSurvival
             {
                 // Ağaç ve taş: sol tıkla (basılı tut) vur; yiyecek: E
                 bool swing = node.yields == ResourceType.Wood || node.yields == ResourceType.Stone;
+                if (gm.IsRun && node.yields == ResourceType.Food)
+                {
+                    bool full = stats.Health.Value >= PlayerStats.MaxHealth - 0.5f;
+                    Prompt = full ? $"Böğürtlen çalısı ({node.Remaining.Value})  ·  canın dolu"
+                                  : $"E: Böğürtlen ye (+{Mathf.RoundToInt(berryHeal)} can)  ·  {node.Remaining.Value} kaldı";
+                    if (!full && GameInput.InteractDown() && Time.time >= nextGather)
+                    {
+                        nextGather = Time.time + 0.6f;
+                        controller.MakeNoise(node.gatherNoise, 0.4f);
+                        EatBerryRpc(node.NetworkObject);
+                    }
+                    return;
+                }
                 Prompt = node.yields == ResourceType.Wood
                     ? $"Sol tık (basılı): Ağacı kes ({node.Remaining.Value} vuruş)  ·  dikkat, devrilince ezer!"
                     : swing ? $"Sol tık (basılı): {Names.Of(node.yields)} kır ({node.Remaining.Value})"
@@ -502,6 +515,22 @@ namespace ForestSurvival
             TeamInventory.Instance.Add(node.yields, taken);
             gm.ReportGathered(node.yields, taken);
             node.ServerPlayHit(OwnerClientId, taken, transform.position);
+        }
+
+        public float berryHeal = 15f;
+
+        [Rpc(SendTo.Server)]
+        void EatBerryRpc(NetworkObjectReference nodeRef)
+        {
+            var gm = GameManager.Instance;
+            if (gm == null || !gm.IsPlaying || !stats.IsAlive || stats.Hold.Value != Restraint.None) return;
+            if (!nodeRef.TryGet(out var no)) return;
+            var node = no.GetComponent<ResourceNode>();
+            if (node == null || node.yields != ResourceType.Food || Vector3.Distance(node.transform.position, transform.position) > reach + 3f) return;
+            if (node.Take(1) <= 0) return;
+            stats.Heal(berryHeal);
+            node.ServerPlayHit(OwnerClientId, 0, transform.position);
+            ToastOwnerRpc($"Böğürtlen yedin: +{Mathf.RoundToInt(berryHeal)} can");
         }
 
         [Rpc(SendTo.Server)]

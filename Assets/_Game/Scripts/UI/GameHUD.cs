@@ -238,6 +238,7 @@ namespace ForestSurvival
                 string warn = "";
                 if (gm.IsNight && rule != null && rule.nightAcidRain && !stats.Sheltered.Value) warn = "ASİT YAĞMURU! Çatı altına gir!";
                 else if (gm.IsNight && rule != null && rule.darknessHurts && stats.InDarkness.Value) warn = "KARANLIK! Işığa dön!";
+                else if (gm.IsRun && stats.IsAlive && stats.Health.Value < 40f) warn = "CANIN AZ! Böğürtlen çalısı bul, E ile ye (+15 can)";
                 else if (!gm.IsRun && stats.Thirst.Value <= 0f) warn = "Susuzluktan can kaybediyorsun! (F: su iç)";
                 if (warn != "")
                 {

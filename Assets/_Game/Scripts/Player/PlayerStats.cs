@@ -442,18 +442,10 @@ namespace ForestSurvival
                 ReleaseProgress.Value = Mathf.Min(1f, ReleaseProgress.Value + 0.34f);
                 if (ReleaseProgress.Value >= 1f) ServerFree();
             }
-            else if (h != Restraint.Trapped)
-            {
-                // İpte/çukurda ıska: can gitmez ama ilerleme geriler ve ses çıkar
-                ReleaseProgress.Value = Mathf.Max(0f, ReleaseProgress.Value - 0.1f);
-                NoiseEvents.Emit(transform.position, 22f, this);
-            }
             else
             {
-                ReleaseProgress.Value = Mathf.Max(0f, ReleaseProgress.Value - 0.1f);
+                // Iska: sadece can gider (ilerleme geri gitmez)
                 Damage(5f);
-                NoiseEvents.Emit(transform.position, 30f, this);
-                ScreamRpc();
             }
         }
 
