@@ -48,8 +48,8 @@ namespace ForestSurvival
         }
 
         // 3 kademe: kolay → orta → zor (son kademe zor ama yapılabilir). Iskalamak kademeyi değiştirmez.
-        static readonly float[] Speeds = { 0.7f, 0.85f, 1.0f };
-        static readonly float[] Zones = { 0.26f, 0.21f, 0.17f };
+        static readonly float[] Speeds = { 1.05f, 1.3f, 1.55f };
+        static readonly float[] Zones = { 0.22f, 0.18f, 0.15f };
 
         void NewZone() => zoneCenter = Random.Range(0.2f, 0.8f);
 

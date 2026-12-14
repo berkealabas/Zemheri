@@ -61,7 +61,8 @@ namespace ForestSurvival
             var carrying = Log.CarriedBy(OwnerClientId);
             if (helpingLog != null && (!helpingLog.IsSpawned || !helpingLog.IsCarried || Vector3.Distance(helpingLog.transform.position, transform.position) > helpingLog.helperRange))
                 helpingLog = null;
-            if (tool != null) tool.SetVisible(stats != null && stats.IsAlive && !BuildMode.HasValue && carrying == null && helpingLog == null);
+            // Kaçış turunda balta yok (ağaç kesilmiyor); vuruşlar çıplak elle
+            if (tool != null) tool.SetVisible(gm != null && !gm.IsRun && stats != null && stats.IsAlive && !BuildMode.HasValue && carrying == null && helpingLog == null);
             if (!playing || stats == null || !stats.IsAlive || controller.Cam == null)
             {
                 ReviveProgress = 0f;
@@ -214,6 +215,7 @@ namespace ForestSurvival
             }
 
             var node = hit.collider.GetComponentInParent<ResourceNode>();
+            if (node != null && gm.IsRun && node.yields != ResourceType.Food) node = null; // kaçış turunda ağaç/taş kesilmez
             if (node != null && !node.IsDepleted)
             {
                 // Ağaç ve taş: sol tıkla (basılı tut) vur; yiyecek: E
@@ -300,7 +302,7 @@ namespace ForestSurvival
         // ---------- Kurtarma mini oyunu (tek atış) ----------
 
         const float RescueZone = 0.1f;      // kırmızı bölge genişliği (çubuğun %10'u)
-        const float RescueSpeed = 1.8f;     // ibre hızı (çubuk/sn)
+        const float RescueSpeed = 2.3f;     // ibre hızı (çubuk/sn)
         const float RescueMissWait = 0.8f;  // ıskadan sonra bekleme
         PlayerStats rescueTarget;
         bool rescueVisible;
