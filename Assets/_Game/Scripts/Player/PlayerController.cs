@@ -45,6 +45,8 @@ namespace ForestSurvival
         /// <summary>0 = duruyor, 1 = koşuyor. Baltanın sallanması için.</summary>
         public float MoveSpeedNormalized { get; private set; }
         bool crouchLocal;
+        /// <summary>Sadece testler için: çömelmeyi zorla.</summary>
+        public static bool TestForceCrouch;
         public bool IsCrouching => IsOwner ? crouchLocal : CrouchedNet.Value;
         float landingDip;
         Vector3 knockback;
@@ -199,7 +201,7 @@ namespace ForestSurvival
             Vector2 input = canAct ? GameInput.Move() : Vector2.zero;
 
             // Çömelme: basılı tut. Üstte engel varsa ayağa kalkılmaz.
-            bool wantCrouch = canAct && GameInput.CrouchHeld();
+            bool wantCrouch = canAct && (GameInput.CrouchHeld() || TestForceCrouch);
             if (!wantCrouch && IsCrouching)
             {
                 var top = transform.position + Vector3.up * (crouchHeight - 0.1f);

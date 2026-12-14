@@ -33,6 +33,7 @@ namespace ForestSurvival
         State state;
         Vector3 goal, lastSeen;
         PlayerStats target;
+        float searchArrived = -1f;
         float stateTime, lastSeenTime, struggle, escapeMeter, nextLook, nextGrowl;
 
         public Vector3 BackPoint => transform.position + Vector3.up * 1.25f - transform.forward * 0.45f;
@@ -77,10 +78,12 @@ namespace ForestSurvival
             var ctrl = p.GetComponent<PlayerController>();
             bool crouch = ctrl != null && ctrl.IsCrouching;
             var feet = p.transform.position;
-            var chest = feet + Vector3.up * (crouch ? 0.6f : 1.05f);
+            var chest = feet + Vector3.up * (crouch ? 0.55f : 1.05f);
             var to = chest - eye;
             float dist = to.magnitude;
-            if (dist < 1.3f) return true; // burnunun dibinde
+            bool inBush = crouch && Concealment.InCover(feet);
+            if (dist < (inBush ? 0.8f : 1.3f)) return true; // burnunun dibinde
+            if (inBush) return false; // çalının içinde eğilmiş: "SAKLANIYORSUN" yazıyorsa gerçekten görünmez
             float range = crouch ? sightRange * 0.5f : sightRange;
             if (dist > range) return false;
             if (dist > closeSense)
@@ -90,7 +93,9 @@ namespace ForestSurvival
             }
             var side = Vector3.Cross(Vector3.up, to / dist).normalized * 0.28f;
             int visible = 0;
-            if (Clear(eye, feet + Vector3.up * (crouch ? 0.85f : 1.55f))) visible++;
+            bool head = Clear(eye, feet + Vector3.up * (crouch ? 0.8f : 1.55f));
+            if (head && !crouch) return true; // ayakta: kafası görünüyorsa yeter
+            if (head) visible++;
             if (Clear(eye, chest)) visible++;
             if (visible == 0 && dist > closeSense) return false;
             if (Clear(eye, chest + side)) visible++;
@@ -134,10 +139,20 @@ namespace ForestSurvival
             {
                 case State.Roam:
                 case State.Search:
-                    if (MoveTowards(goal, state == State.Search ? roamSpeed * 1.3f : roamSpeed) || stateTime > (state == State.Search ? 5f : 30f))
+                    if (state == State.Roam)
                     {
-                        if (state == State.Search) SoundRpc("growl", 0.5f);
-                        PickRoam();
+                        if (MoveTowards(goal, roamSpeed) || stateTime > 30f) PickRoam();
+                    }
+                    else
+                    {
+                        // Son gördüğü yere gider, orada birkaç saniye dönüp etrafa bakar, sonra vazgeçer
+                        if (searchArrived < 0f && (MoveTowards(goal, roamSpeed * 1.3f) || stateTime > 6f)) searchArrived = stateTime;
+                        if (searchArrived >= 0f)
+                        {
+                            SetGait(0f);
+                            transform.Rotate(0f, 70f * Time.deltaTime, 0f);
+                            if (stateTime - searchArrived > 3.5f) { SoundRpc("growl", 0.5f); PickRoam(); }
+                        }
                     }
                     if (Time.time >= nextLook)
                     {
@@ -165,13 +180,14 @@ namespace ForestSurvival
                     {
                         // Gözden kaybetti: son gördüğü yere gidip etrafa bakar
                         goal = lastSeen; target = null; Lunging.Value = false;
-                        state = State.Search; stateTime = 0f;
+                        state = State.Search; stateTime = 0f; searchArrived = -1f;
                         break;
                     }
                     if (Time.time > nextGrowl) { nextGrowl = Time.time + 3f; SoundRpc("growl", 0.9f); }
                     var chaseTo = Time.time - lastSeenTime < 0.3f ? target.transform.position : lastSeen;
                     MoveTowards(chaseTo, chaseSpeed, 0.2f);
-                    if (Vector3.Distance(Flat(target.transform.position), Flat(transform.position)) <= grabRange) Grab(target);
+                    // Sadece az önce gördüğünü kapar: çalıda saklanana körlemesine çarpıp yakalamaz
+                    if (Time.time - lastSeenTime < 0.5f && Vector3.Distance(Flat(target.transform.position), Flat(transform.position)) <= grabRange) Grab(target);
                     break;
 
                 case State.Carry:

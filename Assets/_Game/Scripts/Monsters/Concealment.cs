@@ -33,13 +33,13 @@ namespace ForestSurvival
                 if (rs.Length == 0) continue;
                 var b = rs[0].bounds;
                 for (int i = 1; i < rs.Length; i++) b.Encapsulate(rs[i].bounds);
-                float r = Mathf.Max(0.45f, Mathf.Min(b.extents.x, b.extents.z) * 0.95f);
-                if (b.size.y < 0.5f) continue; // çok alçak bitki saklamaz
+                float r = Mathf.Max(0.55f, Mathf.Min(b.extents.x, b.extents.z) * 0.95f);
+                
                 // Yapraklar görselden biraz daha kalın sayılır: çömelen bir insanı örtecek kadar
                 var ter = Terrain.activeTerrain;
                 float ground = ter != null ? ter.SampleHeight(b.center) + ter.transform.position.y : b.min.y;
-                if (b.max.y - ground < 0.45f) continue;
-                float top = Mathf.Max(b.max.y + 0.15f, ground + 1.0f);
+                if (b.max.y - ground < 0.25f) continue;
+                float top = Mathf.Max(b.max.y + 0.15f, ground + 1.2f);
                 spots.Add(new Spot { c = new Vector2(b.center.x, b.center.z), r = r, top = top });
             }
         }
