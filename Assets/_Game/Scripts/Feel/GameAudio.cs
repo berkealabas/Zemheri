@@ -73,16 +73,28 @@ namespace ForestSurvival
             Instance.PlayInternal(id, position, volume, pitchJitter);
         }
 
+        /// <summary>Hazır bir ses dosyasını çalar (ör. gerçek ayak sesi kayıtları).</summary>
+        public static void PlayClip(AudioClip clip, Vector3? position = null, float volume = 1f, float pitch = 1f)
+        {
+            if (Instance == null || clip == null) return;
+            Instance.PlayClipInternal(clip, position, volume, pitch);
+        }
+
         void PlayInternal(string id, Vector3? position, float volume, float pitchJitter)
         {
             var clip = Get(id);
             if (clip == null) return;
+            PlayClipInternal(clip, position, volume, 1f + Random.Range(-pitchJitter, pitchJitter));
+        }
+
+        void PlayClipInternal(AudioClip clip, Vector3? position, float volume, float pitch)
+        {
             var s = pool[next];
             next = (next + 1) % pool.Count;
             s.Stop();
             s.clip = clip;
             s.volume = volume * SfxVolume;
-            s.pitch = 1f + Random.Range(-pitchJitter, pitchJitter);
+            s.pitch = pitch;
             if (position.HasValue)
             {
                 s.spatialBlend = 1f;
