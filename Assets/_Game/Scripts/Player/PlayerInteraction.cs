@@ -302,9 +302,9 @@ namespace ForestSurvival
         // ---------- Kurtarma mini oyunu (tek atış) ----------
 
         const float RescueZone = 0.1f;      // kırmızı bölge genişliği (çubuğun %10'u)
-        const float RescueSpeed = 3.2f;     // ibre hızı (çubuk/sn)
+        const float RescueSpeed = 4.0f;     // ibre hızı (çubuk/sn)
         // Koza: kendi kurtulma oyunu gibi 3 isabet, 3 kademe
-        static readonly float[] CocoonSpeeds = { 1.9f, 2.3f, 2.7f };
+        static readonly float[] CocoonSpeeds = { 2.6f, 3.1f, 3.6f };
         static readonly float[] CocoonZones = { 0.2f, 0.17f, 0.14f };
         float rZoneW = RescueZone;
         int rStage = -1;

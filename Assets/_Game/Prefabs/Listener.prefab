@@ -168,8 +168,8 @@ MonoBehaviour:
       MaxSecondsBetweenUpdates: 0
     m_InternalValue: 0
   wanderSpeed: 1.4
-  investigateSpeed: 3
-  lungeSpeed: 7.5
+  investigateSpeed: 4.8
+  lungeSpeed: 8.5
   lungeDistance: 9
   lungeDuration: 1.3
   windup: 0.9
@@ -178,7 +178,7 @@ MonoBehaviour:
   huntGrab: 2.8
   touchRange: 1.2
   wanderRadius: 28
-  giveUpDistance: 55
+  giveUpDistance: 85
   tiredSeconds: 7
 --- !u!136 &5638935280892799945
 CapsuleCollider:

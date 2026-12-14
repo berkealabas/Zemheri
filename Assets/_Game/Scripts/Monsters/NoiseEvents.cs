@@ -36,12 +36,12 @@ namespace ForestSurvival
 
         public static void Clear() => recent.Clear();
 
-        /// <summary>Oyuncu adımlarının duyulma mesafesi (koşu ~20 m, yürüyüş ~6 m, eğilme ~1.5 m).</summary>
+        /// <summary>Oyuncu adımlarının duyulma mesafesi (koşu ~28 m, yürüyüş ~8 m, eğilme ~2 m).</summary>
         public static float FootstepRadius(PlayerStats p)
         {
             var c = p != null ? p.GetComponent<PlayerController>() : null;
             if (c == null) return 0f;
-            return c.Noise.Value * 20f;
+            return c.Noise.Value * 28f;
         }
     }
 }

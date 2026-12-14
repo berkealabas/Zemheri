@@ -11,9 +11,9 @@ namespace ForestSurvival
     {
         public float wanderSpeed = 1.4f;
         [Tooltip("Sese doğru yürüme hızı: oyuncunun yürüyüşünden (4) yavaş, koşudan (7) çok yavaş")]
-        public float investigateSpeed = 3.0f;
+        public float investigateSpeed = 4.8f;
         [Tooltip("Atılma hızı: koşan oyuncuyla aşağı yukarı aynı, kısa sürer")]
-        public float lungeSpeed = 7.5f;
+        public float lungeSpeed = 8.5f;
         public float lungeDistance = 9f;
         public float lungeDuration = 1.3f;
         [Tooltip("Atılmadan önce çığlık atıp durduğu süre: kaçmak için fırsat")]
@@ -24,7 +24,7 @@ namespace ForestSurvival
         public float touchRange = 1.2f;
         public float wanderRadius = 28f;
         [Tooltip("Av sırasında bu kadar yol yürüdükten sonra yorulup kovalamayı bırakır (koşarak kaçılabilsin)")]
-        public float giveUpDistance = 55f;
+        public float giveUpDistance = 85f;
         [Tooltip("Vazgeçtikten sonra ayak seslerini duymazdan geldiği süre")] public float tiredSeconds = 7f;
 
         enum State { Wander, Investigate, Windup, Lunge, Sniff, Search, Rest }
@@ -87,7 +87,7 @@ namespace ForestSurvival
                     break;
 
                 case State.Investigate:
-                    if (MoveTowards(goal, investigateSpeed * NightMult, 1.2f) || Time.time - lastHeardAt > 6f) BeginSearch();
+                    if (MoveTowards(goal, investigateSpeed * NightMult, 1.2f) || Time.time - lastHeardAt > 10f) BeginSearch();
                     break;
 
                 case State.Search:
