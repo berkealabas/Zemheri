@@ -141,6 +141,39 @@ namespace ForestSurvival
                     }
                     break;
                 }
+                case "step":    // ayak sesi: toprak + kuru yaprak
+                case "stepRun": // koşu adımı: daha sert, daha çıtırtılı
+                {
+                    bool run = id == "stepRun";
+                    float len = run ? 0.16f : 0.13f;
+                    d = Buf(len); float lp = 0f, lp2 = 0f;
+                    for (int i = 0; i < d.Length; i++)
+                    {
+                        float t = i / (float)Rate;
+                        float n = Noise();
+                        lp += (n - lp) * 0.08f;          // boğuk toprak tümbürtüsü
+                        lp2 += (n - lp2) * 0.5f;         // yaprak çıtırtısı (yüksek frekans)
+                        float thud = lp * Mathf.Exp(-t * (run ? 30f : 38f)) * (run ? 2.4f : 2f);
+                        float crunch = (n - lp2) * Mathf.Exp(-t * 22f) * (run ? 0.5f : 0.3f)
+                                     * (0.5f + 0.5f * Mathf.Sin(2f * Mathf.PI * 47f * t + (float)rng.NextDouble()));
+                        float body = Mathf.Sin(2f * Mathf.PI * 70f * t) * Mathf.Exp(-t * 45f) * 0.4f;
+                        d[i] = thud + crunch + body;
+                    }
+                    break;
+                }
+                case "breath": // koşarken soluma
+                {
+                    d = Buf(0.55f); float lp = 0f, lp2 = 0f;
+                    for (int i = 0; i < d.Length; i++)
+                    {
+                        float t = i / (float)Rate;
+                        float n = Noise(); lp += (n - lp) * 0.25f; lp2 += (lp - lp2) * 0.3f;
+                        float env = Mathf.Sin(Mathf.PI * Mathf.Clamp01(t / 0.22f)) * (t < 0.22f ? 1f : 0f) * 0.9f
+                                  + Mathf.Sin(Mathf.PI * Mathf.Clamp01((t - 0.27f) / 0.28f)) * (t > 0.27f ? 1f : 0f) * 0.6f;
+                        d[i] = (lp - lp2) * env * 0.9f;
+                    }
+                    break;
+                }
                 case "rustle": // çalı hışırtısı
                 {
                     d = Buf(0.32f); float lp = 0f;

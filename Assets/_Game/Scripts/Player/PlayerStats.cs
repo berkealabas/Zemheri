@@ -100,6 +100,7 @@ namespace ForestSurvival
             State.OnValueChanged += OnStateChanged;
             Hold.OnValueChanged += OnHoldChanged;
             All.Add(this);
+            if (GetComponent<PlayerFootsteps>() == null) gameObject.AddComponent<PlayerFootsteps>();
         }
 
         public override void OnNetworkDespawn() => All.Remove(this);
@@ -294,7 +295,7 @@ namespace ForestSurvival
             HoldObject.Value = carrier.NetworkObjectId;
             ReleaseProgress.Value = 0f;
             rescuerTick.Clear();
-            ToastFromServer("Taşıyıcı seni kaptı! Space / sol tıka hızlı bas, çırpın!");
+            ToastFromServer("Taşıyıcı seni kaptı! Çırpın (Space / sol tık) ve onu yavaşlat, arkadaşların ona vurup seni kurtarmalı!");
         }
 
         public void ServerDropFromCarrier(Vector3 at)

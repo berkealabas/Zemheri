@@ -143,10 +143,10 @@ MonoBehaviour:
   roamRadius: 85
   sightRange: 22
   sightAngle: 65
-  closeSense: 5
+  closeSense: 2.5
   grabRange: 1.5
   spotPause: 0.5
-  loseAfter: 2
+  loseAfter: 1.5
   escapeAt: 14
   CarryingClient:
     UpdateTraits:

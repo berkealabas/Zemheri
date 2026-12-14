@@ -26,6 +26,12 @@ namespace ForestSurvival
         /// <summary>Sahibin yazdığı gürültü seviyesi (0-1). Sunucu "Sessiz Orman" kuralı için okur.</summary>
         public NetworkVariable<float> Noise = new(0f,
             NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        /// <summary>Herkese görünen çömelme (canavarların görüşü için).</summary>
+        public NetworkVariable<bool> CrouchedNet = new(false,
+            NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        /// <summary>Ayak sesi için yürüyüş: 0 durmuş/havada, 1 çömelerek, 2 yürüyerek, 3 koşarak.</summary>
+        public NetworkVariable<byte> Gait = new(0,
+            NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
 
         public float Stamina { get; private set; }
 
@@ -38,7 +44,8 @@ namespace ForestSurvival
         }
         /// <summary>0 = duruyor, 1 = koşuyor. Baltanın sallanması için.</summary>
         public float MoveSpeedNormalized { get; private set; }
-        public bool IsCrouching { get; private set; }
+        bool crouchLocal;
+        public bool IsCrouching => IsOwner ? crouchLocal : CrouchedNet.Value;
         float landingDip;
         Vector3 knockback;
         bool wasGrounded = true;
@@ -201,7 +208,8 @@ namespace ForestSurvival
             }
             if (wantCrouch != IsCrouching)
             {
-                IsCrouching = wantCrouch;
+                crouchLocal = wantCrouch;
+                if (CrouchedNet.Value != wantCrouch) CrouchedNet.Value = wantCrouch;
                 cc.height = IsCrouching ? crouchHeight : standHeight;
                 cc.center = new Vector3(0f, cc.height / 2f, 0f);
             }
@@ -250,6 +258,8 @@ namespace ForestSurvival
             float noise = !moving ? 0f : (wantsSprint ? 1f : (IsCrouching ? 0.08f : 0.3f));
             if (Time.time < noiseSpikeUntil) noise = Mathf.Max(noise, noiseSpikeLevel);
             if (Mathf.Abs(Noise.Value - noise) > 0.05f) Noise.Value = noise;
+            byte gait = (byte)(!moving || !cc.isGrounded ? 0 : wantsSprint ? 3 : IsCrouching ? 1 : 2);
+            if (Gait.Value != gait) Gait.Value = gait;
         }
 
         // ---------- İzleyici modu ----------

@@ -257,8 +257,8 @@ namespace ForestSurvival
                     break;
                 case Restraint.Carried:
                     Prompt = controller.Stamina >= 4f
-                        ? "TAŞINIYORSUN!  Space / Sol tık'a hızlı bas: ÇIRPIN! (dayanıklılık harcar)"
-                        : "TAŞINIYORSUN!  Gücün kalmadı, biraz bekle...";
+                        ? "TAŞINIYORSUN!  Space / Sol tık'a hızlı bas: ÇIRPIN, onu yavaşlat!  Arkadaşların ona vurmalı"
+                        : "TAŞINIYORSUN!  Gücün kalmadı, biraz bekle...  Arkadaşların ona vurmalı";
                     if ((GameInput.JumpDown() || GameInput.PrimaryDown()) && Time.time >= nextStruggle)
                     {
                         nextStruggle = Time.time + 0.07f;

@@ -7,7 +7,7 @@ namespace ForestSurvival
     /// TAŞIYICI: öldürmez, kaçırır. Ormanda dolaşır; bir oyuncuyu GÖRÜNCE (görüş açısı + arada ağaç yoksa)
     /// kükreyip üstüne koşar. Yakalarsa sırtına atar ve yavaşça inine götürür; inde oyuncu kozaya sarılır.
     /// Yürüyüşten biraz, koşudan çok yavaş: koşarak ya da ağaç arkasına saklanarak kaçılır; eğilen oyuncuyu daha yakından görür.
-    /// Sırttaki oyuncu dayanıklılığıyla çırpınıp kurtulabilir; arkadaşlar 2 vuruşta düşürür.
+    /// Sırttaki oyuncu çırpınarak onu yavaşlatır (dayanıklılık harcar); kurtarmak için arkadaşlar 2 kez vurmalı.
     /// Yere düşmüş, asılı ya da çukurdaki oyuncuyla uğraşmaz.
     /// </summary>
     public class Carrier : Monster
@@ -20,11 +20,11 @@ namespace ForestSurvival
         public float roamRadius = 85f;
         [Tooltip("Görüş mesafesi (eğilen oyuncu için yarısı)")] public float sightRange = 22f;
         [Tooltip("Görüş konisinin yarı açısı")] public float sightAngle = 65f;
-        [Tooltip("Bu yakındakini her yönde fark eder")] public float closeSense = 5f;
+        [Tooltip("Bu yakındakini her yönde fark eder")] public float closeSense = 2.5f;
         public float grabRange = 1.5f;
         [Tooltip("Gördükten sonra kükreyip duraksadığı süre (kaçma fırsatı)")] public float spotPause = 0.5f;
-        [Tooltip("Gözden kaybedince peşinden gitmeyi bırakmadan önce")] public float loseAfter = 2f;
-        [Tooltip("Çırpınma bu değere ulaşınca sırttaki oyuncu kurtulur")] public float escapeAt = 14f;
+        [Tooltip("Gözden kaybedince peşinden gitmeyi bırakmadan önce")] public float loseAfter = 1.5f;
+        [Tooltip("Tek başına oynarken: çırpınma bu değere ulaşınca sırttaki oyuncu kurtulur (takımda kurtulamaz, arkadaşlar vurmalı)")] public float escapeAt = 14f;
 
         public NetworkVariable<ulong> CarryingClient = new(ulong.MaxValue);
         public NetworkVariable<int> Hits = new(0);
@@ -66,20 +66,42 @@ namespace ForestSurvival
             return false;
         }
 
+        /// <summary>
+        /// Oyuncuyu görüyor mu? Vücudun 4 noktasına (baş, göğüs, iki omuz) bakar; en az 2'si açıkta olmalı.
+        /// Ağaç gövdesi, kaya ve tepe görüşü keser; çalı ve bitkiler de (Concealment) — çömelen oyuncu çalının
+        /// içinde/arkasında görünmez. Çok yakına (dibine) gelmişse yine fark eder.
+        /// </summary>
         bool CanSee(PlayerStats p)
         {
             var eye = transform.position + Vector3.up * 1.8f;
-            var chest = p.transform.position + Vector3.up * 1.0f;
+            var ctrl = p.GetComponent<PlayerController>();
+            bool crouch = ctrl != null && ctrl.IsCrouching;
+            var feet = p.transform.position;
+            var chest = feet + Vector3.up * (crouch ? 0.6f : 1.05f);
             var to = chest - eye;
             float dist = to.magnitude;
-            var ctrl = p.GetComponent<PlayerController>();
-            float range = ctrl != null && ctrl.IsCrouching ? sightRange * 0.5f : sightRange;
+            if (dist < 1.3f) return true; // burnunun dibinde
+            float range = crouch ? sightRange * 0.5f : sightRange;
             if (dist > range) return false;
             if (dist > closeSense)
             {
                 var flat = to; flat.y = 0f;
                 if (Vector3.Angle(transform.forward, flat) > sightAngle) return false;
             }
+            var side = Vector3.Cross(Vector3.up, to / dist).normalized * 0.28f;
+            int visible = 0;
+            if (Clear(eye, feet + Vector3.up * (crouch ? 0.85f : 1.55f))) visible++;
+            if (Clear(eye, chest)) visible++;
+            if (visible == 0 && dist > closeSense) return false;
+            if (Clear(eye, chest + side)) visible++;
+            if (visible < 2 && Clear(eye, chest - side)) visible++;
+            return visible >= 2;
+        }
+
+        static bool Clear(Vector3 eye, Vector3 point)
+        {
+            var to = point - eye;
+            float dist = to.magnitude;
             foreach (var h in Physics.RaycastAll(eye, to / dist, dist, ~0, QueryTriggerInteraction.Ignore))
             {
                 if (h.collider is TerrainCollider) return false; // tepe arkası
@@ -87,7 +109,7 @@ namespace ForestSurvival
                 if (h.collider.attachedRigidbody != null && !h.collider.attachedRigidbody.isKinematic) continue;
                 return false; // ağaç/kaya arkasında
             }
-            return true;
+            return !Concealment.Blocks(eye, point); // çalı/bitki yaprakları
         }
 
         PlayerStats LookForPrey()
@@ -188,7 +210,7 @@ namespace ForestSurvival
             state = State.Spotted; stateTime = 0f;
             SoundRpc("growl", 1f);
             BurstRpc(FxManager.Burst.RingAir, transform.position + Vector3.up * 2f, 1);
-            p.ToastFromServer("Taşıyıcı seni gördü! Koş ya da ağaçların arkasına saklan!");
+            p.ToastFromServer("Taşıyıcı seni gördü! Koş, gözünden kaybol, çalıya girip eğil!");
         }
 
         void Grab(PlayerStats p)
@@ -231,7 +253,8 @@ namespace ForestSurvival
             if (state != State.Carry) return;
             struggle = Mathf.Min(10f, struggle + strength);
             escapeMeter += strength;
-            if (escapeMeter >= escapeAt && target != null)
+            // Takımla oynarken çırpınmak sadece yavaşlatır; kurtarmak arkadaşların işi. Tek başınaysa kurtulabilir.
+            if (PlayerStats.All.Count <= 1 && escapeMeter >= escapeAt && target != null)
             {
                 AnnounceRpc($"{target.DisplayName} çırpınarak kurtuldu!");
                 Drop();
