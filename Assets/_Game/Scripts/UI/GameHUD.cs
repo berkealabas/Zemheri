@@ -19,7 +19,7 @@ namespace ForestSurvival
         }
 
         NetworkBootstrap bootstrap;
-        string joinAddress = "127.0.0.1";
+        string joinAddress = "";
         string status = "";
         bool showHelp = false;
 
@@ -149,19 +149,34 @@ namespace ForestSurvival
             GUI.Label(new Rect(x, y, 440, 28), "Adın:", small);
             nameField = GUI.TextField(new Rect(x, y + 28, 440, 44), nameField ?? "", 16);
             y += 90;
-            if (GUI.Button(new Rect(x, y, 440, 62), "OYUN KUR"))
+            GUI.enabled = !NetworkBootstrap.Busy;
+            if (GUI.Button(new Rect(x, y, 300, 62), "OYUN KUR"))
+            {
+                SaveName(); status = "";
+                if (bootstrap != null) bootstrap.HostOnline();
+            }
+            if (GUI.Button(new Rect(x + 310, y, 130, 62), "AĞDA KUR"))
             {
                 SaveName();
                 status = bootstrap != null && bootstrap.Host() ? "" : "Oyun kurulamadı.";
             }
             y += 80;
-            GUI.Label(new Rect(x, y, 440, 26), "Katılmak için kurucunun adresi (aynı ağ ya da kod):", small);
-            joinAddress = GUI.TextField(new Rect(x, y + 28, 300, 50), joinAddress);
+            GUI.Label(new Rect(x, y, 440, 26), "Katılma kodu (ya da aynı ağdaysan kurucunun IP adresi):", small);
+            joinAddress = GUI.TextField(new Rect(x, y + 28, 300, 50), joinAddress, 40);
             if (GUI.Button(new Rect(x + 310, y + 28, 130, 50), "KATIL"))
             {
-                SaveName();
-                status = bootstrap != null && bootstrap.Join(joinAddress) ? "Bağlanıyor..." : "Bağlanılamadı.";
+                SaveName(); status = "";
+                string a = (joinAddress ?? "").Trim();
+                if (bootstrap != null)
+                {
+                    if (a.Contains(".") || a.Contains(":") || a.Length == 0)
+                        status = bootstrap.Join(a) ? "Bağlanıyor..." : "Bağlanılamadı.";
+                    else bootstrap.JoinOnline(a);
+                }
             }
+            GUI.enabled = true;
+            if (!string.IsNullOrEmpty(NetworkBootstrap.OnlineStatus))
+                GUI.Label(new Rect(x - 100, y + 82, 640, 26), NetworkBootstrap.OnlineStatus, new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, normal = { textColor = Accent } });
             y += 100;
             if (GUI.Button(new Rect(x, y, 215, 54), "AYARLAR")) panel = MenuPanel.Settings;
             if (GUI.Button(new Rect(x + 225, y, 215, 54), "NASIL OYNANIR")) panel = MenuPanel.HowTo;
@@ -238,10 +253,16 @@ namespace ForestSurvival
             if (nm.IsServer)
             {
                 string ip = LocalIp();
-                GUI.Label(new Rect(0, 180, W, 34), $"Arkadaşların aynı ağdaysa bu adresle katılır: {ip}", center);
+                if (!string.IsNullOrEmpty(NetworkBootstrap.SessionCode))
+                {
+                    GUI.Label(new Rect(0, 196, W, 50), $"KATILMA KODU:  {NetworkBootstrap.SessionCode}", new GUIStyle(display) { fontSize = 40, normal = { textColor = Accent } });
+                    if (GUI.Button(new Rect(W / 2 + 260, 202, 120, 38), "KOPYALA")) GUIUtility.systemCopyBuffer = NetworkBootstrap.SessionCode;
+                    GUI.Label(new Rect(0, 244, W, 24), $"Arkadaşların bu kodu ana menüde girip KATIL'a bassın  ·  aynı ağ: {ip}", new GUIStyle(center) { fontSize = 18 });
+                }
+                else GUI.Label(new Rect(0, 180, W, 34), $"Arkadaşların aynı ağdaysa bu adresle katılır: {ip}", center);
             }
 
-            float y = 240;
+            float y = string.IsNullOrEmpty(NetworkBootstrap.SessionCode) ? 240 : 284;
             GUI.Label(new Rect(W / 2 - 250, y, 500, 30), $"OYUNCULAR ({PlayerStats.All.Count}/{NetworkBootstrap.MaxPlayers})", label);
             y += 36;
             foreach (var p in PlayerStats.All)
