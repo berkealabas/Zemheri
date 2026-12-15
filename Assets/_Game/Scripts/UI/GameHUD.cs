@@ -44,6 +44,8 @@ namespace ForestSurvival
 
         void Awake()
         {
+            if (GetComponent<HauntJournal>() == null) gameObject.AddComponent<HauntJournal>();
+            if (GetComponent<HauntFx>() == null) gameObject.AddComponent<HauntFx>();
             bootstrap = FindAnyObjectByType<NetworkBootstrap>();
         }
 
@@ -167,7 +169,7 @@ namespace ForestSurvival
             if (rule != null)
             {
                 bool done = gm.IsQuestComplete();
-                float ph = gm.IsRun ? 196 : 168;
+                float ph = gm.IsRun ? 216 : 168;
                 Fill(new Rect(10, 10, 520, ph), Panel);
                 Fill(new Rect(10, 10, 6, ph), Accent);
                 var dayStyle = new GUIStyle(label) { fontSize = 18 };
@@ -187,7 +189,7 @@ namespace ForestSurvival
                 {
                     var objStyle = new GUIStyle(small) { wordWrap = true };
                     objStyle.normal.textColor = Cream;
-                    GUI.Label(new Rect(30, 104, 496, 96), gm.RunObjectives(), objStyle);
+                    GUI.Label(new Rect(30, 104, 496, 116), gm.RunObjectives(), objStyle);
                 }
                 else GUI.Label(new Rect(58, 112, 452, 50), rule.questText, questStyle);
                 if (!gm.IsRun) {
@@ -273,7 +275,7 @@ namespace ForestSurvival
                 {
                     GUI.Label(new Rect(0, H / 2 - 60, W, 120),
                         stats.IsAlive ? "TAŞINIYORSUN!\nSpace / Sol tık'a hızlı bas, çırpın: onu yavaşlatırsın.\nKurtulmak için arkadaşların ona 2 kez vurmalı."
-                                      : "TAŞINIYORSUN!\nArkadaşların Taşıyıcı'ya 2 kez vurup seni düşürmeli.", title);
+                                      : "TAŞINIYORSUN!\nArkadaşların Tepegöz'e 2 kez vurmalı ya da fenerle gözünü kör etmeli.", title);
                 }
                 else if (stats.Hold.Value == Restraint.Cocooned)
                 {
@@ -347,7 +349,7 @@ namespace ForestSurvival
                 if (inter.ReviveProgress > 0f)
                     Bar(new Rect(W / 2 - 150, H / 2 + 90, 300, 20), inter.ReviveProgress, Color.green, "Kaldırılıyor");
             }
-            if (ctrl != null && !ctrl.CursorLocked)
+            if (ctrl != null && !ctrl.CursorLocked && !HauntJournal.IsOpen)
                 GUI.Label(new Rect(0, H / 2 + 120, W, 40), "Oyuna dönmek için tıkla", center);
 
             // Yardım
@@ -355,11 +357,11 @@ namespace ForestSurvival
             {
                 Fill(new Rect(10, 188, 400, 250), Panel);
                 GUI.Label(new Rect(20, 194, 380, 240), gm.IsRun
-                    ? "WASD: yürü, Shift: koş (GÜRÜLTÜ!)\nCtrl/C: eğil: sessiz, kapanları uzaktan görürsün\nBoşluk: zıpla\nE: al / bırak\nF: el feneri (Taşıyıcı ışığı uzaktan görür!)\nSol tık: vur (canavara) · fırlat\nArkadaşı kurtar: ibre kırmızıdayken sol tık\nV / orta tuş (basılı): arkana bak\nAğaç ve kaya arkası sesini boğar\nÇalıda eğil: Taşıyıcı göremez\nEsc: imleç · H: bu yardımı gizle"
+                    ? "WASD: yürü, Shift: koş (GÜRÜLTÜ!)\nCtrl/C: eğil: sessiz, kapanları uzaktan görürsün\nBoşluk: zıpla\nE: al / bırak\nJ: avcının günlüğü (bu gece hangi yaratık?)\nF: el feneri (dikkat: ışık seni ele verir)\nSol tık: vur (canavara) · fırlat\nArkadaşı kurtar: ibre kırmızıdayken sol tık\nV / orta tuş (basılı): arkana bak\nAğaç ve kaya arkası sesini boğar\nÇalıda eğil: saklanırsın\nEsc: imleç · H: bu yardımı gizle"
                     : "WASD: yürü, Shift: koş\nBoşluk: zıpla, Ctrl/C: çömel (sessiz)\nE: kaldır / su doldur · Sol tık: topla\nF: su iç, G: yemek ye\n1: Çatı, 2: Meşale, 3: Su Arıtıcı\nR: döndür, Sağ tık: inşayı iptal\nEsc: imleci serbest bırak\nH: bu yardımı gizle" +
                     (nm.IsServer ? "\nF8 (host): evreyi atla (test)" : ""), small);
             }
-            else GUI.Label(new Rect(14, 186, 300, 24), "H: kontroller", small);
+            else GUI.Label(new Rect(14, gm.IsRun ? 232 : 186, 300, 24), "H: kontroller  ·  J: günlük", small);
             if (Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.H) showHelp = !showHelp;
 
             // Sonuç ekranı

@@ -15,7 +15,7 @@ namespace ForestSurvival
         public const float MaxHealth = 100f;
         public const float MaxThirst = 100f;
         public const float DownedDuration = 60f;
-        /// <summary>İpte asılıyken / çukurdayken Leşçi'nin gelip öldürmesine kalan süre.</summary>
+        /// <summary>İpte asılıyken / çukurdayken Hortlak'ın gelip öldürmesine kalan süre.</summary>
         public const float HangKillTime = 16f;
         public const float PitKillTime = 20f;
 
@@ -31,6 +31,10 @@ namespace ForestSurvival
         public NetworkVariable<bool> InDarkness = new(false);
 
         // ---- Tutulma: kapan, canavar sırtı, koza ----
+        /// <summary>Demir çivi taşıyor mu (Albastı ona bir kez dokunamaz).</summary>
+        public NetworkVariable<bool> HasIron = new(false);
+        /// <summary>Albastı yalnızlık korkusu 0..1 (ekran kızarır).</summary>
+        public NetworkVariable<float> Dread = new(0f);
         public NetworkVariable<Restraint> Hold = new(Restraint.None);
         /// <summary>Taşıyan canavarın NetworkObjectId'si (Carried iken).</summary>
         public NetworkVariable<ulong> HoldObject = new(0);
@@ -177,13 +181,13 @@ namespace ForestSurvival
                     screamTimer -= dt;
                     if (screamTimer <= 0f && IsAlive) { screamTimer = 5f; ScreamRpc(); }
                     HoldTimeLeft.Value -= dt;
-                    if (HoldTimeLeft.Value <= 0f) { ServerKillHeld("Leşçi seni ipte yakaladı..."); return; }
+                    if (HoldTimeLeft.Value <= 0f) { ServerKillHeld("Hortlak seni ipte yakaladı..."); return; }
                     break;
                 case Restraint.InPit:
                     screamTimer -= dt;
                     if (screamTimer <= 0f && IsAlive) { screamTimer = 6f; ScreamRpc(); }
                     HoldTimeLeft.Value -= dt;
-                    if (HoldTimeLeft.Value <= 0f) { ServerKillHeld("Leşçi çukura indi..."); return; }
+                    if (HoldTimeLeft.Value <= 0f) { ServerKillHeld("Hortlak çukura indi..."); return; }
                     break;
                 case Restraint.Cocooned:
                     HoldTimeLeft.Value -= dt;
@@ -261,7 +265,7 @@ namespace ForestSurvival
             screamTimer = 0.3f;
             GameManager.Instance?.ReportStat("trap");
             TeleportOwnerRpc(trap.HangPoint - Vector3.up * 1.0f);
-            ToastFromServer("İP TUZAĞI! Baş aşağı asıldın. Mini oyunla ipi kes ya da arkadaşın indirsin — Leşçi geliyor!");
+            ToastFromServer("İP TUZAĞI! Baş aşağı asıldın. Mini oyunla ipi kes ya da arkadaşın indirsin — Hortlak geliyor!");
             GameManager.Instance?.ServerSpawnScavenger(this, HangKillTime);
         }
 
@@ -275,7 +279,7 @@ namespace ForestSurvival
             rescuerTick.Clear();
             GameManager.Instance?.ReportStat("trap");
             TeleportOwnerRpc(trap.PitBottom + Vector3.up * 0.05f);
-            ToastFromServer("ÇUKURA DÜŞTÜN! Mini oyunla tırman ya da arkadaşın çeksin — Leşçi geliyor!");
+            ToastFromServer("ÇUKURA DÜŞTÜN! Mini oyunla tırman ya da arkadaşın çeksin — Hortlak geliyor!");
             HoldTimeLeft.Value = PitKillTime;
             GameManager.Instance?.ServerSpawnScavenger(this, PitKillTime);
         }
@@ -300,7 +304,7 @@ namespace ForestSurvival
             ReleaseProgress.Value = 0f;
             rescuerTick.Clear();
             screamTimer = 0.2f;
-            ToastFromServer("KAPANA YAKALANDIN! Arkadaşların açabilir. Bağırışın canavarları çekiyor!");
+            ToastFromServer("KAPANA YAKALANDIN! Mini oyunla kurtul ya da arkadaşların açsın.");
         }
 
         public void ServerCarry(Carrier carrier)
@@ -312,7 +316,7 @@ namespace ForestSurvival
             HoldObject.Value = carrier.NetworkObjectId;
             ReleaseProgress.Value = 0f;
             rescuerTick.Clear();
-            ToastFromServer("Taşıyıcı seni kaptı! Çırpın (Space / sol tık) ve onu yavaşlat, arkadaşların ona vurup seni kurtarmalı!");
+            ToastFromServer("Tepegöz seni kaptı! Çırpın (Space / sol tık) ve onu yavaşlat, arkadaşların ona vurup seni kurtarmalı!");
         }
 
         public void ServerDropFromCarrier(Vector3 at)
@@ -362,7 +366,7 @@ namespace ForestSurvival
             ToastFromServer(msg);
         }
 
-        /// <summary>Sunucu: Leşçi'ye vuruldu, kurbanın süresi uzar.</summary>
+        /// <summary>Sunucu: Hortlak'a vuruldu, kurbanın süresi uzar.</summary>
         public void ServerAddHoldTime(float seconds, float max)
         {
             if (!IsServer) return;

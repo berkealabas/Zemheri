@@ -130,11 +130,49 @@ namespace ForestSurvival
             return best;
         }
 
+        // TEPEGÖZ: fener tek gözüne tutulursa kör olur (Basat efsanesi)
+        [Tooltip("Gözün yerden yüksekliği (model)")] public float eyeHeight = 2.5f;
+        public float blindAfter = 1.5f;
+        public float blindRange = 22f;
+        float eyeLit, blindCooldownUntil;
+
+        void TickEye()
+        {
+            if (state == State.Stunned || Time.time < blindCooldownUntil) { eyeLit = 0f; return; }
+            var eye = transform.position + Vector3.up * eyeHeight + transform.forward * 0.4f;
+            bool lit = false;
+            foreach (var p in PlayerStats.All)
+            {
+                if (p == null || !p.IsAlive || p.Hold.Value != Restraint.None) continue;
+                var c = p.GetComponent<PlayerController>();
+                if (c == null || !c.FlashlightOn.Value) continue;
+                var from = c.EyePosition;
+                var to = eye - from;
+                if (to.magnitude > blindRange) continue;
+                if (Vector3.Angle(c.LookDir.Value, to) > 11f) continue;           // fener tam göze tutulmalı
+                if (Vector3.Angle(transform.forward, -to) > 80f) continue;          // gözü sana dönük olmalı
+                if (!Clear(from, eye)) continue;
+                lit = true; break;
+            }
+            eyeLit = lit ? eyeLit + Time.deltaTime : Mathf.Max(0f, eyeLit - Time.deltaTime * 0.5f);
+            if (eyeLit >= blindAfter)
+            {
+                eyeLit = 0f;
+                blindCooldownUntil = Time.time + 14f;
+                bool wasCarrying = state == State.Carry;
+                AnnounceRpc(wasCarrying ? "Tepegöz'ün gözü kör oldu! Arkadaşınızı bıraktı — KAÇIN!" : "Tepegöz'ün gözü kör oldu! Birkaç saniyeniz var!");
+                BurstRpc(FxManager.Burst.RingAir, eye, 1);
+                if (wasCarrying) Drop();
+                else { target = null; Lunging.Value = false; state = State.Stunned; stateTime = 0f; SoundRpc("shriek", 1f); }
+            }
+        }
+
         void Update()
         {
             if (!IsServer) return;
             stateTime += Time.deltaTime;
             struggle = Mathf.MoveTowards(struggle, 0f, Time.deltaTime * 1.5f);
+            TickEye();
 
             switch (state)
             {
@@ -246,7 +284,7 @@ namespace ForestSurvival
             state = State.Spotted; stateTime = 0f;
             SoundRpc("growl", 1f);
             BurstRpc(FxManager.Burst.RingAir, transform.position + Vector3.up * 2f, 1);
-            p.ToastFromServer("Taşıyıcı seni gördü! Koş, gözünden kaybol, çalıya girip eğil!");
+            p.ToastFromServer("Tepegöz seni gördü! Koş, gözünden kaybol, çalıya girip eğil!");
         }
 
         void Grab(PlayerStats p)
@@ -260,7 +298,7 @@ namespace ForestSurvival
             Lunging.Value = false;
             state = State.Carry;
             stateTime = 0f;
-            AnnounceRpc($"Taşıyıcı {p.DisplayName} oyuncusunu kaptı! Peşine düşün, vurun!");
+            AnnounceRpc($"Tepegöz {p.DisplayName} oyuncusunu kaptı! Peşine düşün: vurun ya da fenerle GÖZÜNE tutun!");
             BurstRpc(FxManager.Burst.Dust, p.transform.position + Vector3.up * 0.3f, 12);
             SoundRpc("growl", 1f);
         }

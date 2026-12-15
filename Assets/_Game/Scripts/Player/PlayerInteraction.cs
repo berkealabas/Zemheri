@@ -73,7 +73,7 @@ namespace ForestSurvival
             // İmleç serbestse tıklama sadece imleci kilitler
             if (!controller.CursorLocked)
             {
-                if (GameInput.PrimaryDown()) PlayerController.LockCursor(true);
+                if (GameInput.PrimaryDown() && !HauntJournal.IsOpen) PlayerController.LockCursor(true);
                 return;
             }
 
@@ -136,7 +136,7 @@ namespace ForestSurvival
             {
                 if (held.Hold.Value == Restraint.Carried)
                 {
-                    Prompt = $"Sol tık: Taşıyıcıya vur! ({held.DisplayName} sırtında)";
+                    Prompt = $"Sol tık: Tepegöz'e vur! ({held.DisplayName} sırtında) · ya da fenerle gözüne tut";
                     if (GameInput.PrimaryDown() && Time.time >= nextAttack &&
                         NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(held.HoldObject.Value, out var cno))
                     {
@@ -161,7 +161,7 @@ namespace ForestSurvival
             if (mon != null)
             {
                 Prompt = mon is Carrier ? "Sol tık: Vur (sırtında biri varsa 2 vuruşta düşürür)"
-                       : mon is Scavenger ? "Sol tık: Leşçi'ye vur! (geri çekilir, arkadaşına zaman kazandırır)"
+                       : mon is Scavenger ? "Sol tık: Hortlak'a vur! (geri çekilir, arkadaşına zaman kazandırır)"
                        : "Sol tık: Vur (dikkat, sese gelir!)";
                 if (GameInput.PrimaryDown() && Time.time >= nextAttack)
                 {
@@ -200,6 +200,13 @@ namespace ForestSurvival
                 return;
             }
 
+            // Demir çivi kutusu
+            if (gm.IsRun && hit.collider.GetComponentInParent<IronBox>() != null)
+            {
+                Prompt = stats.HasIron.Value ? "Cebinde zaten bir demir çivi var." : "E: Demir çivi al (Albastı demirden korkar)";
+                if (!stats.HasIron.Value && GameInput.InteractDown()) TakeIronRpc();
+                return;
+            }
             // Kaza yapmış araba: E basılı tutarak benzin çek (gürültülü)
             if (gm.IsRun && hit.collider.GetComponentInParent<SiphonPoint>() != null)
             {
@@ -310,10 +317,10 @@ namespace ForestSurvival
                     }
                     break;
                 case Restraint.Hanging:
-                    Prompt = $"BAŞ AŞAĞI ASILDIN!  Mini oyunla ipi kes ya da arkadaşın indirsin · Leşçi {Mathf.CeilToInt(stats.HoldTimeLeft.Value)} sn";
+                    Prompt = $"BAŞ AŞAĞI ASILDIN!  Mini oyunla ipi kes ya da arkadaşın indirsin · Hortlak {Mathf.CeilToInt(stats.HoldTimeLeft.Value)} sn";
                     break;
                 case Restraint.InPit:
-                    Prompt = $"ÇUKURDASIN!  Mini oyunla tırman ya da arkadaşın çeksin · Leşçi {Mathf.CeilToInt(stats.HoldTimeLeft.Value)} sn";
+                    Prompt = $"ÇUKURDASIN!  Mini oyunla tırman ya da arkadaşın çeksin · Hortlak {Mathf.CeilToInt(stats.HoldTimeLeft.Value)} sn";
                     break;
                 case Restraint.Cocooned:
                     Prompt = $"KOZADASIN!  {Mathf.CeilToInt(stats.HoldTimeLeft.Value)} sn  ·  Arkadaşların ine gelip yırtmalı";
@@ -555,6 +562,18 @@ namespace ForestSurvival
         public float berryHeal = 15f;
         public float siphonSeconds = 5f;
         float siphon, nextSiphonNoise;
+
+        /// <summary>Günlükten takımın yaratık tahminini gönder.</summary>
+        [Rpc(SendTo.Server)]
+        public void GuessRpc(byte guess) => GameManager.Instance?.ServerSetGuess(guess, stats.DisplayName);
+
+        [Rpc(SendTo.Server)]
+        void TakeIronRpc()
+        {
+            if (!stats.IsAlive) return;
+            foreach (var b in FindObjectsByType<IronBox>(FindObjectsSortMode.None))
+                if (Vector3.Distance(b.transform.position, transform.position) < reach + 3f) { stats.HasIron.Value = true; ToastOwnerRpc("Demir çiviyi cebine koydun. Albastı sana bir kez dokunamaz."); return; }
+        }
 
         [Rpc(SendTo.Server)]
         void SiphonRpc() => GameManager.Instance?.ServerSiphon(stats);

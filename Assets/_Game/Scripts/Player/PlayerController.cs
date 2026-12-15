@@ -35,6 +35,10 @@ namespace ForestSurvival
         /// <summary>El feneri açık mı (herkes görür; Taşıyıcı ışığı uzaktan fark eder).</summary>
         public NetworkVariable<bool> FlashlightOn = new(false,
             NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        /// <summary>Kameranın baktığı yön (fenerin nereye tutulduğu: Tepegöz'ün gözü, Karakoncolos).</summary>
+        public NetworkVariable<Vector3> LookDir = new(Vector3.forward,
+            NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        float nextLookSync;
 
         /// <summary>Gözün dünyadaki yaklaşık yeri (her makinede).</summary>
         public Vector3 EyePosition
@@ -189,6 +193,11 @@ namespace ForestSurvival
                     shake = Mathf.MoveTowards(shake, 0f, Time.deltaTime * 2.5f);
                 }
                 playerCamera.transform.localPosition = lp;
+                if (Time.time >= nextLookSync)
+                {
+                    var f = playerCamera.transform.forward;
+                    if (Vector3.Angle(f, LookDir.Value) > 1.5f) { LookDir.Value = f; nextLookSync = Time.time + 0.05f; }
+                }
             }
 
             // Kapan / canavar sırtı / koza: yürüyemez, sadece etrafa bakar

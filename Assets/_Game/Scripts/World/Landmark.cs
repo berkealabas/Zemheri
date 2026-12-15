@@ -52,4 +52,7 @@ namespace ForestSurvival
 
     /// <summary>Kaza yapmış arabanın deposu: E basılı tutularak benzin çekilir (gürültülü).</summary>
     public class SiphonPoint : MonoBehaviour { }
+
+    /// <summary>Demir çivi kutusu: E ile bir çivi alınır (Albastı'ya karşı).</summary>
+    public class IronBox : MonoBehaviour { }
 }

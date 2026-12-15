@@ -202,6 +202,35 @@ namespace ForestSurvival
                     }
                     break;
                 }
+                case "moan": // gulyabani: uzun, boğuk, ünlü sesi andıran inilti
+                {
+                    d = Buf(2.6f);
+                    for (int i = 0; i < d.Length; i++)
+                    {
+                        float t = i / (float)Rate;
+                        float f0 = 92f + 18f * Mathf.Sin(2f * Mathf.PI * 0.35f * t) - 14f * t;
+                        float ph = 2f * Mathf.PI * f0 * t;
+                        float src = Mathf.Sin(ph) + 0.5f * Mathf.Sin(2f * ph + 0.3f) + 0.3f * Mathf.Sin(3f * ph) + 0.2f * Mathf.Sin(5f * ph);
+                        float env = Mathf.SmoothStep(0f, 1f, t / 0.5f) * Mathf.SmoothStep(0f, 1f, (2.6f - t) / 0.9f);
+                        float trem = 0.8f + 0.2f * Mathf.Sin(2f * Mathf.PI * 5.5f * t);
+                        d[i] = src * env * trem * 0.35f + Noise() * 0.03f * env;
+                    }
+                    break;
+                }
+                case "whisper": // fısıltı: kısık, hecelere bölünmüş gürültü
+                {
+                    d = Buf(1.4f); float lp = 0f, lp2 = 0f;
+                    for (int i = 0; i < d.Length; i++)
+                    {
+                        float t = i / (float)Rate;
+                        float n = Noise(); lp += (n - lp) * 0.6f; lp2 += (lp - lp2) * 0.15f;
+                        float band = lp - lp2;                       // tıslamalı orta-tiz
+                        float syll = Mathf.Max(0f, Mathf.Sin(2f * Mathf.PI * 4.2f * t + Mathf.Sin(t * 7f)));
+                        float env = Mathf.SmoothStep(0f, 1f, t / 0.15f) * Mathf.SmoothStep(0f, 1f, (1.4f - t) / 0.4f);
+                        d[i] = band * syll * env * 0.9f;
+                    }
+                    break;
+                }
                 case "rustle": // çalı hışırtısı
                 {
                     d = Buf(0.32f); float lp = 0f;

@@ -89,6 +89,13 @@ namespace ForestSurvival
         /// <summary>Kamyon motorunun ısınmasına kalan süre. -1: henüz çalıştırılmadı, 0: hazır.</summary>
         public NetworkVariable<float> EngineWarmLeft = new(-1f);
         public NetworkObject keyPrefab;
+        // Gecenin musallatı (folklor yaratığı) ve takımın tahmini
+        public NetworkVariable<Haunt> CurrentHaunt = new(Haunt.Gulyabani);
+        public NetworkVariable<byte> TeamGuess = new(HauntInfo.NoGuess);
+        public NetworkObject albastiPrefab;
+        public NetworkObject karakoncolosPrefab;
+        [Tooltip("Takım yaratığı doğru tahmin ettiyse motor bu kadar sürede ısınır")] public float engineWarmSecondsCorrect = 15f;
+        public bool GuessCorrect => TeamGuess.Value != HauntInfo.NoGuess && TeamGuess.Value == (byte)CurrentHaunt.Value;
         public float engineWarmSeconds = 30f;
         float engineNoiseTimer, engineAlertTimer;
 
@@ -205,7 +212,8 @@ namespace ForestSurvival
             {
                 if (truck.Complete)
                 {
-                    EngineWarmLeft.Value = engineWarmSeconds;
+                    EngineWarmLeft.Value = GuessCorrect ? engineWarmSecondsCorrect : engineWarmSeconds;
+                    if (GuessCorrect) AnnounceRpc($"Yaratığı doğru bildiniz ({HauntInfo.Name(CurrentHaunt.Value)}): ona göre hazırlandınız, motor hızlı ısınacak!");
                     engineNoiseTimer = 0f; engineAlertTimer = 0f;
                     AnnounceRpc($"Motor çalıştı ama ısınması lazım! {Mathf.RoundToInt(engineWarmSeconds)} saniye dayanın — gürültü her şeyi buraya çekiyor!");
                 }
@@ -229,6 +237,24 @@ namespace ForestSurvival
             if (EngineWarmLeft.Value <= 0f) AnnounceRpc("Motor ısındı! Hepiniz kamyona — KAÇIN!");
         }
 
+        public string HauntReveal()
+        {
+            string truth = HauntInfo.Name(CurrentHaunt.Value);
+            if (TeamGuess.Value == HauntInfo.NoGuess) return $"Bu geceki yaratık: {truth}. (Tahmin etmediniz)";
+            return GuessCorrect ? $"Bu geceki yaratık: {truth}. Doğru bildiniz!"
+                                : $"Bu geceki yaratık: {truth}. Siz {HauntInfo.Name((Haunt)TeamGuess.Value)} sandınız.";
+        }
+
+        /// <summary>Sunucu: bir oyuncu günlükten takımın tahminini seçti.</summary>
+        public void ServerSetGuess(byte guess, string who)
+        {
+            if (!IsServer || !IsRun || !IsPlaying) return;
+            if (guess != HauntInfo.NoGuess && guess > (byte)Haunt.Karakoncolos) return;
+            if (EngineWarmLeft.Value >= 0f) return; // motor çalıştıktan sonra değiştirilemez
+            TeamGuess.Value = guess;
+            AnnounceRpc(guess == HauntInfo.NoGuess ? $"{who} tahmini sildi." : $"{who} tahmin etti: {HauntInfo.Name((Haunt)guess)}");
+        }
+
         /// <summary>Kaçış turu görev listesi (HUD için).</summary>
         public string RunObjectives()
         {
@@ -248,6 +274,9 @@ namespace ForestSurvival
             if (EngineWarmLeft.Value > 0f) Line(false, $"Motor ısınıyor: {Mathf.CeilToInt(EngineWarmLeft.Value)} sn DAYANIN!");
             else if (EngineWarmLeft.Value == 0f) Line(false, "Hepiniz kamyona — kaçın!");
             else Line(false, "Kamyonu çalıştır ve kaç");
+            Line(TeamGuess.Value != HauntInfo.NoGuess, TeamGuess.Value == HauntInfo.NoGuess
+                ? "Yaratığı tahmin et (J: günlük) · doğruysa motor 2 kat hızlı ısınır"
+                : $"Tahmininiz: {HauntInfo.Name((Haunt)TeamGuess.Value)} (J ile değiştir)");
             return sb.ToString().TrimEnd();
         }
 
@@ -288,7 +317,7 @@ namespace ForestSurvival
                 if (!anyoneUp && PlayerStats.All.Count > 0)
                 {
                     allDownTimer += dt;
-                    if (allDownTimer > 3f) { allDownTimer = 0f; Fail("Herkes düştü. Orman sizi yuttu."); return; }
+                    if (allDownTimer > 3f) { allDownTimer = 0f; Fail("Herkes düştü. Orman sizi yuttu.  " + HauntReveal()); return; }
                 }
                 else allDownTimer = 0f;
             }
@@ -371,7 +400,7 @@ namespace ForestSurvival
             if (CampCountdown.Value <= 0f)
             {
                 CampCountdown.Value = -1f;
-                if (IsRun) Succeed("Kamyonu çalıştırıp ormandan kaçtınız!");
+                if (IsRun) Succeed("Kamyonu çalıştırıp ormandan kaçtınız!  " + HauntReveal());
                 else PhaseTimeLeft.Value = 0.01f;
             }
         }
@@ -587,6 +616,9 @@ namespace ForestSurvival
             CabinUnlocked.Value = false;
             GasSiphoned.Value = false;
             EngineWarmLeft.Value = -1f;
+            TeamGuess.Value = HauntInfo.NoGuess;
+            foreach (var p in PlayerStats.All) { p.HasIron.Value = false; p.Dread.Value = 0f; }
+            CurrentHaunt.Value = HauntInfo.AllHaunts[Random.Range(0, HauntInfo.AllHaunts.Length)];
 
             // Görev zinciri: akü kilitli kulübede (anahtar ormanda), benzin kaza yapmış arabadan çekilir
             var cabin = Landmark.Find(LandmarkKind.Cabin);
@@ -654,22 +686,43 @@ namespace ForestSurvival
                 no.Spawn(true);
             }
 
-            // Canavarlar: kamptan uzakta başlasınlar
-            for (int i = 0; i < r.listenerCount + (players >= 4 ? 1 : 0) && listenerPrefab != null; i++)
+            // Gecenin yaratığı: sadece o musallat olur (kamptan uzakta başlar)
+            switch (CurrentHaunt.Value)
             {
-                var pos = RandomSpot(null, 45f, runAreaRadius * 0.9f, truckPos, 25f, 0f);
-                Instantiate(listenerPrefab, pos, Quaternion.identity).Spawn(true);
-            }
-            for (int i = 0; i < r.carrierCount + (players >= 6 ? 1 : 0) && carrierPrefab != null; i++)
-            {
-                var den = Den.All.Count > 0 ? Den.All[i % Den.All.Count].transform.position : Vector3.zero;
-                var pos = den + new Vector3(2f, 0, 2f); pos.y = Ground(pos);
-                Instantiate(carrierPrefab, pos, Quaternion.identity).Spawn(true);
+                case Haunt.Gulyabani:
+                    for (int i = 0; i < 1 + (players >= 3 ? 1 : 0) && listenerPrefab != null; i++)
+                    {
+                        var pos = RandomSpot(null, 45f, runAreaRadius * 0.9f, truckPos, 25f, 0f);
+                        Instantiate(listenerPrefab, pos, Quaternion.identity).Spawn(true);
+                    }
+                    break;
+                case Haunt.Tepegoz:
+                    for (int i = 0; i < 1 + (players >= 5 ? 1 : 0) && carrierPrefab != null; i++)
+                    {
+                        var den = Den.All.Count > 0 ? Den.All[i % Den.All.Count].transform.position : Vector3.zero;
+                        var pos = den + new Vector3(2f, 0, 2f); pos.y = Ground(pos);
+                        Instantiate(carrierPrefab, pos, Quaternion.identity).Spawn(true);
+                    }
+                    break;
+                case Haunt.Albasti:
+                    if (albastiPrefab != null)
+                    {
+                        var pos = RandomSpot(null, 50f, runAreaRadius * 0.9f, truckPos, 25f, 0f);
+                        Instantiate(albastiPrefab, pos, Quaternion.identity).Spawn(true);
+                    }
+                    break;
+                case Haunt.Karakoncolos:
+                    if (karakoncolosPrefab != null)
+                    {
+                        var pos = RandomSpot(null, 50f, runAreaRadius * 0.9f, truckPos, 25f, 0f);
+                        Instantiate(karakoncolosPrefab, pos, Quaternion.identity).Spawn(true);
+                    }
+                    break;
             }
         }
 
         /// <summary>Sunucu: oyuncu öldü. Kaçış turunda yerinde bir ruh bırakır.</summary>
-        /// <summary>Sunucu: ipe asılan / çukura düşen oyuncu için Leşçi çıkar.</summary>
+        /// <summary>Sunucu: ipe asılan / çukura düşen oyuncu için Hortlak çıkar.</summary>
         public void ServerSpawnScavenger(PlayerStats p, float totalTime)
         {
             if (!IsServer || scavengerPrefab == null || p == null || !IsPlaying) return;

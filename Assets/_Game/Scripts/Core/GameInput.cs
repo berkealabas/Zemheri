@@ -37,6 +37,7 @@ namespace ForestSurvival
         public static bool RotateDown() => K != null && K.rKey.wasPressedThisFrame;
         public static bool DebugSkipDown() => K != null && K.f8Key.wasPressedThisFrame;
         public static bool JumpDown() => K != null && K.spaceKey.wasPressedThisFrame;
+        public static bool JournalDown() => K != null && K.jKey.wasPressedThisFrame;
         public static bool CrouchHeld() => K != null && (K.leftCtrlKey.isPressed || K.cKey.isPressed);
         /// <summary>Arkaya bak: V ya da farenin orta tuşu basılıyken.</summary>
         public static bool LookBackHeld() => (K != null && K.vKey.isPressed) || (M != null && M.middleButton.isPressed);
@@ -67,6 +68,7 @@ namespace ForestSurvival
         public static bool RotateDown() => Input.GetKeyDown(KeyCode.R);
         public static bool DebugSkipDown() => Input.GetKeyDown(KeyCode.F8);
         public static bool JumpDown() => Input.GetKeyDown(KeyCode.Space);
+        public static bool JournalDown() => Input.GetKeyDown(KeyCode.J);
         public static bool CrouchHeld() => Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.C);
         public static bool LookBackHeld() => Input.GetKey(KeyCode.V) || Input.GetMouseButton(2);
 

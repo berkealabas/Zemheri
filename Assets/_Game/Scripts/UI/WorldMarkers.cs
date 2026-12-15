@@ -79,9 +79,19 @@ namespace ForestSurvival
                     foreach (var p in PlayerStats.All) if (p.OwnerClientId == l.SoulOf.Value) who = p.DisplayName;
                     Draw(cam, l.transform.position + Vector3.up * 0.8f, $"{who} - RUH", "kamyona götür", Soul, true);
                 }
+                else if (l.IsPart && l.partName == "Anahtar")
+                {
+                    // Anahtar aranmalı: sadece yakına gelince (30 m) işaret çıkar
+                    if (!l.IsCarried && Vector3.Distance(cam.transform.position, l.transform.position) > 30f) continue;
+                    Draw(cam, l.transform.position + Vector3.up * 0.7f, "ANAHTAR", l.IsCarried ? "kulübeye götür" : "", Part, false);
+                }
                 else if (l.IsPart && !(Truck.Instance != null && Truck.Instance.Complete))
                     Draw(cam, l.transform.position + Vector3.up * 0.9f, l.partName.ToUpperInvariant(), l.IsCarried ? "taşınıyor" : "", Part, false);
             }
+
+            // Karakoncolos'un sahte arkadaş işareti (sadece çağrılan oyuncu görür): gerçek arkadaşınla aynı isim!
+            if (Karakoncolos.FakeActive)
+                Draw(cam, Karakoncolos.FakePos + Vector3.up * 2.2f, Karakoncolos.FakeName, "", Friend, false);
 
             DrawNoiseMeter(nm);
 
