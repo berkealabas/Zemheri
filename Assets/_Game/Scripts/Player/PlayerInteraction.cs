@@ -93,7 +93,8 @@ namespace ForestSurvival
                 SetBuildMode(null);
                 bool heavy = carrying.IsBig && carrying.Helpers.Value == 0;
                 string goal = carrying.IsSoul ? "Kamyona götür, arkadaşın dirilsin"
-                            : carrying.IsPart ? "Kamyonun yanına götür ve bırak"
+                            : carrying.IsPart && carrying.partName == "Anahtar" ? "Avcı kulübesinin kapısına götür"
+                        : carrying.IsPart ? "Kamyonun yanına götür ve bırak"
                             : "Odun yığınına götür";
                 Prompt = (heavy ? "ÇOK AĞIR! Biri yardım etsin  ·  " : "") + "E: bırak  ·  Sol tık: fırlat  ·  " + goal;
                 if (GameInput.InteractDown() || GameInput.SecondaryDown()) { carrying.Drop(Vector3.zero); nextGrab = Time.time + 0.6f; }
@@ -196,6 +197,27 @@ namespace ForestSurvival
                     Prompt = "E: Taşımaya yardım et";
                     if (GameInput.InteractDown()) { log.GrabRpc(); helpingLog = log; }
                 }
+                return;
+            }
+
+            // Kaza yapmış araba: E basılı tutarak benzin çek (gürültülü)
+            if (gm.IsRun && hit.collider.GetComponentInParent<SiphonPoint>() != null)
+            {
+                if (gm.GasSiphoned.Value) { Prompt = "Deposu boş. Benzin bidonu yanında olmalı."; siphon = 0f; return; }
+                Prompt = $"E (basılı): Benzin çek ({Mathf.RoundToInt(siphon * 100f)}%)  ·  GÜRÜLTÜ YAPAR, biri nöbet tutsun!";
+                if (GameInput.InteractHeld())
+                {
+                    siphon += Time.deltaTime / siphonSeconds;
+                    if (Time.time >= nextSiphonNoise) { nextSiphonNoise = Time.time + 0.5f; controller.MakeNoise(0.75f, 0.6f); GameAudio.Play("rustle", transform.position, 0.5f, 0.3f); }
+                    if (siphon >= 1f) { siphon = 0f; SiphonRpc(); }
+                }
+                else siphon = Mathf.Max(0f, siphon - Time.deltaTime * 0.3f);
+                return;
+            }
+            // Kulübenin kilitli kapısı
+            if (gm.IsRun && !gm.CabinUnlocked.Value && hit.collider.GetComponentInParent<CabinDoor>() != null)
+            {
+                Prompt = "Kilitli. Avcının düşürdüğü anahtarı bul ve buraya getir.";
                 return;
             }
 
@@ -302,9 +324,9 @@ namespace ForestSurvival
         // ---------- Kurtarma mini oyunu (tek atış) ----------
 
         const float RescueZone = 0.1f;      // kırmızı bölge genişliği (çubuğun %10'u)
-        const float RescueSpeed = 4.0f;     // ibre hızı (çubuk/sn)
+        const float RescueSpeed = 3.0f;     // ibre hızı (çubuk/sn)
         // Koza: kendi kurtulma oyunu gibi 3 isabet, 3 kademe
-        static readonly float[] CocoonSpeeds = { 2.6f, 3.1f, 3.6f };
+        static readonly float[] CocoonSpeeds = { 1.7f, 2.0f, 2.3f };
         static readonly float[] CocoonZones = { 0.2f, 0.17f, 0.14f };
         float rZoneW = RescueZone;
         int rStage = -1;
@@ -531,6 +553,11 @@ namespace ForestSurvival
         }
 
         public float berryHeal = 15f;
+        public float siphonSeconds = 5f;
+        float siphon, nextSiphonNoise;
+
+        [Rpc(SendTo.Server)]
+        void SiphonRpc() => GameManager.Instance?.ServerSiphon(stats);
 
         [Rpc(SendTo.Server)]
         void EatBerryRpc(NetworkObjectReference nodeRef)

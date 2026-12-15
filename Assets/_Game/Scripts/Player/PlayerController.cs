@@ -32,6 +32,9 @@ namespace ForestSurvival
         /// <summary>Ayak sesi için yürüyüş: 0 durmuş/havada, 1 çömelerek, 2 yürüyerek, 3 koşarak.</summary>
         public NetworkVariable<byte> Gait = new(0,
             NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        /// <summary>El feneri açık mı (herkes görür; Taşıyıcı ışığı uzaktan fark eder).</summary>
+        public NetworkVariable<bool> FlashlightOn = new(false,
+            NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
 
         /// <summary>Gözün dünyadaki yaklaşık yeri (her makinede).</summary>
         public Vector3 EyePosition

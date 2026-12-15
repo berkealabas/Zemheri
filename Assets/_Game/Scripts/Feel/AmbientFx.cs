@@ -9,7 +9,7 @@ namespace ForestSurvival
     public class AmbientFx : MonoBehaviour
     {
         static AmbientFx instance;
-        ParticleSystem leaves, motes, fireflies;
+        ParticleSystem leaves, motes, fireflies, mist;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot()
@@ -96,6 +96,13 @@ namespace ForestSurvival
                 new Color(1f, 0.95f, 0.8f, 0.5f), new Color(1f, 1f, 0.9f, 0.3f), true);
             var mn = motes.noise; mn.enabled = true; mn.strength = 0.15f; mn.frequency = 0.3f;
 
+            // Yere yakın sis (gece kaçışı): büyük, çok soluk, yavaş süzülen bulutlar
+            mist = Make("GroundMist", 90, 9f, new Vector3(46f, 0.6f, 46f), 14f, 7f,
+                new Color(0.55f, 0.62f, 0.72f, 0.10f), new Color(0.45f, 0.52f, 0.62f, 0.07f), false);
+            var mv = mist.velocityOverLifetime; mv.enabled = true; mv.space = ParticleSystemSimulationSpace.World;
+            mv.x = new ParticleSystem.MinMaxCurve(-0.25f, 0.25f); mv.y = new ParticleSystem.MinMaxCurve(0f, 0.02f); mv.z = new ParticleSystem.MinMaxCurve(-0.25f, 0.25f);
+            var mr = mist.main; mr.startRotation = new ParticleSystem.MinMaxCurve(0f, 6.28f);
+
             // Ateş böcekleri (gece)
             fireflies = Make("Fireflies", 150, 8f, new Vector3(28f, 2.5f, 28f), 6f, 0.09f,
                 new Color(1.6f, 2.2f, 0.4f), new Color(1.2f, 2f, 0.6f), true);
@@ -109,7 +116,8 @@ namespace ForestSurvival
             var cam = Camera.main;
             var gm = GameManager.Instance;
             bool playing = cam != null && gm != null && gm.IsSpawned && gm.IsPlaying;
-            bool night = playing && gm.IsNight;
+            bool run = playing && gm.IsRun;
+            bool night = playing && (gm.IsNight || run); // kaçış turu gece geçer
             bool acid = AcidRainFx.AcidNow;
 
             if (cam != null)
@@ -120,10 +128,12 @@ namespace ForestSurvival
                 var g = p; var t = Terrain.activeTerrain;
                 if (t != null) g.y = t.SampleHeight(p) + t.transform.position.y + 1.2f;
                 fireflies.transform.position = g;
+                mist.transform.position = g + Vector3.down * 0.7f;
             }
             Toggle(leaves, playing && !night && !acid);
             Toggle(motes, playing && !night && !acid);
             Toggle(fireflies, playing && night && !acid);
+            Toggle(mist, run);
         }
 
         static void Toggle(ParticleSystem ps, bool on)

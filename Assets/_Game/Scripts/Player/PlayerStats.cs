@@ -104,6 +104,7 @@ namespace ForestSurvival
             Hold.OnValueChanged += OnHoldChanged;
             All.Add(this);
             if (GetComponent<PlayerFootsteps>() == null) gameObject.AddComponent<PlayerFootsteps>();
+            if (GetComponent<PlayerFlashlight>() == null) gameObject.AddComponent<PlayerFlashlight>();
         }
 
         public override void OnNetworkDespawn() => All.Remove(this);
@@ -169,22 +170,18 @@ namespace ForestSurvival
                 case Restraint.Trapped:
                     if (IsAlive) Damage(2f * dt);
                     screamTimer -= dt;
-                    if (screamTimer <= 0f && State.Value != PlayerState.Dead)
-                    {
-                        screamTimer = IsAlive ? 3.5f : 6f;
-                        NoiseEvents.Emit(transform.position, IsAlive ? 40f : 20f, this);
-                        ScreamRpc();
-                    }
+                    // Çığlık sadece arkadaşlar için bir ipucu: canavarlar duymaz, yerdeyken de susar
+                    if (screamTimer <= 0f && IsAlive) { screamTimer = 4f; ScreamRpc(); }
                     break;
                 case Restraint.Hanging:
                     screamTimer -= dt;
-                    if (screamTimer <= 0f) { screamTimer = 5f; NoiseEvents.Emit(transform.position, 30f, this); ScreamRpc(); }
+                    if (screamTimer <= 0f && IsAlive) { screamTimer = 5f; ScreamRpc(); }
                     HoldTimeLeft.Value -= dt;
                     if (HoldTimeLeft.Value <= 0f) { ServerKillHeld("Leşçi seni ipte yakaladı..."); return; }
                     break;
                 case Restraint.InPit:
                     screamTimer -= dt;
-                    if (screamTimer <= 0f) { screamTimer = 6f; NoiseEvents.Emit(transform.position, 25f, this); ScreamRpc(); }
+                    if (screamTimer <= 0f && IsAlive) { screamTimer = 6f; ScreamRpc(); }
                     HoldTimeLeft.Value -= dt;
                     if (HoldTimeLeft.Value <= 0f) { ServerKillHeld("Leşçi çukura indi..."); return; }
                     break;
@@ -452,8 +449,8 @@ namespace ForestSurvival
             }
             else
             {
-                // Iska: sadece can gider (ilerleme geri gitmez)
-                Damage(5f);
+                // Iska: sadece biraz can gider (ilerleme geri gitmez)
+                Damage(4f);
             }
         }
 

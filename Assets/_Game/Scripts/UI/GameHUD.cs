@@ -167,8 +167,9 @@ namespace ForestSurvival
             if (rule != null)
             {
                 bool done = gm.IsQuestComplete();
-                Fill(new Rect(10, 10, 520, 168), Panel);
-                Fill(new Rect(10, 10, 6, 168), Accent);
+                float ph = gm.IsRun ? 196 : 168;
+                Fill(new Rect(10, 10, 520, ph), Panel);
+                Fill(new Rect(10, 10, 6, ph), Accent);
                 var dayStyle = new GUIStyle(label) { fontSize = 18 };
                 GUI.Label(new Rect(30, 18, 480, 24), $"GÜN {rule.dayNumber}  ·  {Names.Of(rule.type).ToUpper()}", dayStyle);
                 GUI.Label(new Rect(30, 38, 480, 44), rule.title.ToUpper(), big);
@@ -177,13 +178,24 @@ namespace ForestSurvival
                 var questStyle = new GUIStyle(normal) { font = fBodyBold };
                 questStyle.normal.textColor = done ? Good : Cream;
                 // Onay kutusu (yazı tipinde ✓ işareti olmadığı için çiziliyor)
-                Fill(new Rect(30, 117, 18, 18), done ? Good : new Color(1, 1, 1, 0.5f));
-                if (!done) Fill(new Rect(32, 119, 14, 14), Panel);
-                GUI.Label(new Rect(58, 112, 452, 50), rule.questText, questStyle);
+                if (!gm.IsRun)
+                {
+                    Fill(new Rect(30, 117, 18, 18), done ? Good : new Color(1, 1, 1, 0.5f));
+                    if (!done) Fill(new Rect(32, 119, 14, 14), Panel);
+                }
+                if (gm.IsRun)
+                {
+                    var objStyle = new GUIStyle(small) { wordWrap = true };
+                    objStyle.normal.textColor = Cream;
+                    GUI.Label(new Rect(30, 104, 496, 96), gm.RunObjectives(), objStyle);
+                }
+                else GUI.Label(new Rect(58, 112, 452, 50), rule.questText, questStyle);
+                if (!gm.IsRun) {
                 float frac = gm.QuestGoal.Value > 0 ? Mathf.Clamp01(gm.QuestProgress.Value / (float)gm.QuestGoal.Value) : 0f;
                 Fill(new Rect(30, 160, 380, 6), new Color(1, 1, 1, 0.12f));
                 Fill(new Rect(30, 160, 380 * frac, 6), done ? Good : Accent);
                 GUI.Label(new Rect(420, 148, 100, 26), $"{gm.QuestProgress.Value}/{gm.QuestGoal.Value}{deadline.Substring(0, 0)}", label);
+                }
             }
 
             // Sağ üst: evre ve süre (kaçış turunda süre sınırı yok, saat gösterilmez)
@@ -234,6 +246,9 @@ namespace ForestSurvival
                     Bar(new Rect(20, H - 98, 320, 26), stats.Thirst.Value / PlayerStats.MaxThirst, new Color(0.2f, 0.5f, 0.9f), $"Su {Mathf.CeilToInt(stats.Thirst.Value)}");
                 if (ctrl != null)
                     Bar(new Rect(20, H - 66, 320, 26), ctrl.Stamina / ctrl.maxStamina, new Color(0.9f, 0.8f, 0.2f), "Dayanıklılık");
+                if (gm.IsRun && ctrl != null)
+                    Bar(new Rect(20, H - 130, 320, 26), PlayerFlashlight.LocalBattery, new Color(0.7f, 0.62f, 0.22f),
+                        ctrl.FlashlightOn.Value ? "Fener AÇIK (F)" : "Fener kapalı (F)");
 
                 string warn = "";
                 if (gm.IsNight && rule != null && rule.nightAcidRain && !stats.Sheltered.Value) warn = "ASİT YAĞMURU! Çatı altına gir!";
@@ -281,7 +296,9 @@ namespace ForestSurvival
             {
                 var call = new GUIStyle(label) { fontSize = 26, alignment = TextAnchor.MiddleCenter };
                 string msg = gm.IsRun
-                    ? (gm.CampCountdown.Value >= 0f
+                    ? (gm.EngineWarmLeft.Value > 0f
+                        ? $"MOTOR ISINIYOR  ·  {Mathf.CeilToInt(gm.EngineWarmLeft.Value)} SN DAYANIN  ·  CANAVARLAR GELİYOR!"
+                        : gm.CampCountdown.Value >= 0f
                         ? $"HERKES KAMYONDA  ·  {Mathf.CeilToInt(gm.CampCountdown.Value)} SN İÇİNDE KAÇIYORSUNUZ"
                         : "KAMYON HAZIR  ·  HERKES KAMYONUN YANINA TOPLANSIN (kapandaki/kozadakileri kurtarın)")
                     : gm.CampCountdown.Value >= 0f
@@ -338,7 +355,7 @@ namespace ForestSurvival
             {
                 Fill(new Rect(10, 188, 400, 250), Panel);
                 GUI.Label(new Rect(20, 194, 380, 240), gm.IsRun
-                    ? "WASD: yürü, Shift: koş (GÜRÜLTÜ!)\nCtrl/C: eğil: sessiz, kapanları uzaktan görürsün\nBoşluk: zıpla\nE: al / bırak\nSol tık: vur (canavara) · fırlat\nArkadaşı kurtar: ibre kırmızıdayken sol tık\nV / orta tuş (basılı): arkana bak\nAğaç ve kaya arkası sesini boğar\nÇalıda eğil: Taşıyıcı göremez\nEsc: imleç · H: bu yardımı gizle"
+                    ? "WASD: yürü, Shift: koş (GÜRÜLTÜ!)\nCtrl/C: eğil: sessiz, kapanları uzaktan görürsün\nBoşluk: zıpla\nE: al / bırak\nF: el feneri (Taşıyıcı ışığı uzaktan görür!)\nSol tık: vur (canavara) · fırlat\nArkadaşı kurtar: ibre kırmızıdayken sol tık\nV / orta tuş (basılı): arkana bak\nAğaç ve kaya arkası sesini boğar\nÇalıda eğil: Taşıyıcı göremez\nEsc: imleç · H: bu yardımı gizle"
                     : "WASD: yürü, Shift: koş\nBoşluk: zıpla, Ctrl/C: çömel (sessiz)\nE: kaldır / su doldur · Sol tık: topla\nF: su iç, G: yemek ye\n1: Çatı, 2: Meşale, 3: Su Arıtıcı\nR: döndür, Sağ tık: inşayı iptal\nEsc: imleci serbest bırak\nH: bu yardımı gizle" +
                     (nm.IsServer ? "\nF8 (host): evreyi atla (test)" : ""), small);
             }

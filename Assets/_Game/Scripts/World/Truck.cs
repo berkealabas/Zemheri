@@ -79,7 +79,21 @@ namespace ForestSurvival
             FxManager.Emit(FxManager.Burst.Sparks, transform.position + Vector3.up * 1.5f, 30);
             FxManager.Emit(FxManager.Burst.Smoke, transform.position + Vector3.up * 1.5f, 5);
             FxManager.Float(transform.position + Vector3.up * 3f, $"{part} takıldı! ({done}/{total})", new Color(0.6f, 1f, 0.6f));
-            GameHUD.Toast(done >= total ? "Kamyon hazır! Herkes kamyonun yanına!" : $"{part} takıldı. {total - done} parça kaldı.");
+            GameHUD.Toast(done >= total ? "Kamyon çalışıyor! Motor ısınana kadar dayanın!" : $"{part} takıldı. {total - done} parça kaldı.");
+        }
+
+        /// <summary>Isınan motorun gürültüsü: duman, gürleme, yakındakilere sarsıntı.</summary>
+        [Rpc(SendTo.Everyone)]
+        public void EngineFxRpc()
+        {
+            var rear = transform.position + transform.forward * 2.4f + Vector3.up * 0.6f;
+            FxManager.Emit(FxManager.Burst.Smoke, rear, 10);
+            GameAudio.Play("grind", transform.position, 1f, 0.05f);
+            GameAudio.Play("thud", transform.position, 0.8f, 0.1f);
+            var cam = Camera.main;
+            if (cam != null && Vector3.Distance(cam.transform.position, transform.position) < 15f)
+                foreach (var pc in FindObjectsByType<PlayerController>(FindObjectsSortMode.None))
+                    if (pc.IsOwner) pc.AddShake(0.12f);
         }
     }
 }

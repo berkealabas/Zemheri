@@ -112,7 +112,7 @@ namespace ForestSurvival
                 float w = (10 + i * 8) * s, h = (4 + i * 3) * s;
                 GUI.DrawTexture(new Rect(c.x - w / 2f, c.y + i * 7f * s, w, h), dot);
             }
-            if (ctrl.IsCrouching && st.Hold.Value == Restraint.None && Concealment.InCover(me.transform.position))
+            if (ctrl.IsCrouching && !ctrl.FlashlightOn.Value && st.Hold.Value == Restraint.None && Concealment.InCover(me.transform.position))
             {
                 var hs = new GUIStyle { font = font, fontSize = Mathf.RoundToInt(16 * s), alignment = TextAnchor.UpperCenter };
                 hs.normal.textColor = new Color(0.55f, 1f, 0.6f, 0.9f);

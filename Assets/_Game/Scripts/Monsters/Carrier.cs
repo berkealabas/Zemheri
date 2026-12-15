@@ -81,10 +81,11 @@ namespace ForestSurvival
             var chest = feet + Vector3.up * (crouch ? 0.55f : 1.05f);
             var to = chest - eye;
             float dist = to.magnitude;
-            bool inBush = crouch && Concealment.InCover(feet);
+            bool lit = ctrl != null && ctrl.FlashlightOn.Value;
+            bool inBush = crouch && !lit && Concealment.InCover(feet); // fener açıkken çalı seni saklamaz
             if (dist < (inBush ? 0.8f : 1.3f)) return true; // burnunun dibinde
             if (inBush) return false; // çalının içinde eğilmiş: "SAKLANIYORSUN" yazıyorsa gerçekten görünmez
-            float range = crouch ? sightRange * 0.5f : sightRange;
+            float range = (crouch ? sightRange * 0.5f : sightRange) * (lit ? 1.8f : 1f);
             if (dist > range) return false;
             if (dist > closeSense)
             {
@@ -218,6 +219,25 @@ namespace ForestSurvival
         }
 
         static Vector3 Flat(Vector3 v) { v.y = 0f; return v; }
+
+        /// <summary>Sunucu: kamyonun motoru gürledi — en yakın oyuncuya doğru koşar (sırtında biri yoksa).</summary>
+        public void ServerAlert(Vector3 noisePos)
+        {
+            if (!IsServer || state == State.Carry || state == State.Stunned || state == State.Chase) return;
+            PlayerStats best = null; float bd = float.MaxValue;
+            foreach (var p in PlayerStats.All)
+            {
+                if (!Grabbable(p)) continue;
+                float d = Vector3.Distance(p.transform.position, noisePos);
+                if (d < bd) { bd = d; best = p; }
+            }
+            if (best == null) return;
+            target = best;
+            lastSeen = best.transform.position; lastSeenTime = Time.time;
+            state = State.Chase; stateTime = 0f;
+            Lunging.Value = true;
+            SoundRpc("growl", 1f);
+        }
 
         void Spot(PlayerStats p)
         {

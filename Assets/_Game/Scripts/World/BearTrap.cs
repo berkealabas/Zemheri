@@ -79,6 +79,7 @@ namespace ForestSurvival
                 if (p == null) continue;
                 if (p.Hold.Value == Restraint.InPit && p.HeldTrap == this) { inside++; continue; }
                 if (!p.IsAlive || p.Hold.Value != Restraint.None) continue;
+                if (Time.time < p.GrabImmuneUntil) continue; // az önce çıktı: kenara ışınlanırken tekrar düşmesin
                 var d = p.transform.position - transform.position;
                 if (d.y > 0.6f) continue;
                 d.y = 0f;
@@ -121,16 +122,13 @@ namespace ForestSurvival
                 case TrapKind.Bear:
                     p.ServerTrap(this);
                     p.Damage(snapDamage);
-                    NoiseEvents.Emit(transform.position, 45f, p);
                     break;
                 case TrapKind.Snare:
                     p.ServerHang(this);
-                    NoiseEvents.Emit(transform.position, 30f, p);
                     break;
                 case TrapKind.Pit:
                     p.ServerPit(this);
                     p.Damage(10f);
-                    NoiseEvents.Emit(transform.position, 25f, p);
                     break;
             }
             SpringRpc(p.OwnerClientId, (byte)kind);

@@ -15,7 +15,7 @@ MonoBehaviour:
   dayNumber: 1
   title: "Orman: Ka\xE7\u0131\u015F"
   type: 2
-  description: "Kamyon bozuk. Ak\xFC ve benzin bidonu ormanda bir yerde. Yapraklara dikkat: alt\u0131nda kapan olabilir. Ko\u015Farsan Dinleyen duyar."
+  description: "Kamyon bozuk. Ak\xFC kilitli kul\xFCbede, benzin devrik arabada. Sis \xE7\xF6kt\xFC."
   questText: "Ak\xFCy\xFC (2 ki\u015Fi) ve benzini bul, kamyona getir"
   questType: 4
   questStructure: 0

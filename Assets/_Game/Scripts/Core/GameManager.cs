@@ -83,6 +83,14 @@ namespace ForestSurvival
         public float campReadySeconds = 5f;
         /// <summary>0'dan büyükse herkes kampta: gece bu kadar saniye sonra başlar.</summary>
         public NetworkVariable<float> CampCountdown = new(-1f);
+        // Kaçış turu görev zinciri
+        public NetworkVariable<bool> CabinUnlocked = new(false);
+        public NetworkVariable<bool> GasSiphoned = new(false);
+        /// <summary>Kamyon motorunun ısınmasına kalan süre. -1: henüz çalıştırılmadı, 0: hazır.</summary>
+        public NetworkVariable<float> EngineWarmLeft = new(-1f);
+        public NetworkObject keyPrefab;
+        public float engineWarmSeconds = 30f;
+        float engineNoiseTimer, engineAlertTimer;
 
         public DayRule CurrentRule =>
             rules != null && DayIndex.Value >= 0 && DayIndex.Value < rules.Length ? rules[DayIndex.Value] : null;
@@ -185,6 +193,83 @@ namespace ForestSurvival
             }
         }
 
+        /// <summary>
+        /// Final: iki parça takılınca motor çalışır ve ısınması süre ister. Motor çok gürültülü:
+        /// bütün canavarlar kamyona koşar. Isınma bitince herkes kamyona toplanıp kaçar.
+        /// </summary>
+        void TickEngine(float dt)
+        {
+            var truck = Truck.Instance;
+            if (truck == null) return;
+            if (EngineWarmLeft.Value < 0f)
+            {
+                if (truck.Complete)
+                {
+                    EngineWarmLeft.Value = engineWarmSeconds;
+                    engineNoiseTimer = 0f; engineAlertTimer = 0f;
+                    AnnounceRpc($"Motor çalıştı ama ısınması lazım! {Mathf.RoundToInt(engineWarmSeconds)} saniye dayanın — gürültü her şeyi buraya çekiyor!");
+                }
+                return;
+            }
+            if (EngineWarmLeft.Value <= 0f) return;
+            EngineWarmLeft.Value = Mathf.Max(0f, EngineWarmLeft.Value - dt);
+            engineNoiseTimer -= dt; engineAlertTimer -= dt;
+            if (engineNoiseTimer <= 0f)
+            {
+                engineNoiseTimer = 1.5f;
+                NoiseEvents.Emit(truck.transform.position, 160f, null);
+                truck.EngineFxRpc();
+            }
+            if (engineAlertTimer <= 0f)
+            {
+                engineAlertTimer = 4f;
+                foreach (var m in Monster.All)
+                    if (m is Carrier c) c.ServerAlert(truck.transform.position);
+            }
+            if (EngineWarmLeft.Value <= 0f) AnnounceRpc("Motor ısındı! Hepiniz kamyona — KAÇIN!");
+        }
+
+        /// <summary>Kaçış turu görev listesi (HUD için).</summary>
+        public string RunObjectives()
+        {
+            var truck = Truck.Instance;
+            bool hasCabin = Landmark.Find(LandmarkKind.Cabin) != null, hasCar = Landmark.Find(LandmarkKind.Car) != null;
+            bool battery = truck != null && (truck.Installed.Value & 1) != 0;
+            bool gas = truck != null && (truck.Installed.Value & 2) != 0;
+            var sb = new System.Text.StringBuilder();
+            void Line(bool done, string t) => sb.Append(done ? "[X] " : "[  ] ").Append(t).Append('\n');
+            if (hasCabin)
+            {
+                Line(CabinUnlocked.Value, "Anahtarı bul, avcı kulübesine götür");
+                Line(battery, "Kulübedeki aküyü kamyona tak (2 kişi)");
+            }
+            else Line(battery, "Aküyü bul, kamyona tak");
+            Line(gas, hasCar ? "Kaza yapan arabadan benzin çek, kamyona dök" : "Benzini bul, kamyona dök");
+            if (EngineWarmLeft.Value > 0f) Line(false, $"Motor ısınıyor: {Mathf.CeilToInt(EngineWarmLeft.Value)} sn DAYANIN!");
+            else if (EngineWarmLeft.Value == 0f) Line(false, "Hepiniz kamyona — kaçın!");
+            else Line(false, "Kamyonu çalıştır ve kaç");
+            return sb.ToString().TrimEnd();
+        }
+
+        /// <summary>Sunucu: oyuncu arabadan benzini çekti.</summary>
+        public void ServerSiphon(PlayerStats p)
+        {
+            if (!IsServer || !IsRun || GasSiphoned.Value || p == null || !p.IsAlive) return;
+            var car = Landmark.Find(LandmarkKind.Car);
+            if (car == null || Vector3.Distance(p.transform.position, car.transform.position) > 6f) return;
+            if (partPrefabs == null) return;
+            foreach (var pf in partPrefabs)
+            {
+                if (pf == null || pf.GetComponent<Log>()?.partName != "Benzin") continue;
+                var pos = car.spot != null ? car.spot.position : car.transform.position + car.transform.right * 2f;
+                pos.y = Ground(pos) + 0.6f;
+                Instantiate(pf, pos, Quaternion.identity).Spawn(true);
+                GasSiphoned.Value = true;
+                AnnounceRpc($"{p.DisplayName} benzini çekti! Bidonu kamyona götürün.");
+                return;
+            }
+        }
+
         void TickPlaying(float dt)
         {
             StatTotalTime.Value += dt;
@@ -192,6 +277,7 @@ namespace ForestSurvival
             UpdateQuest();
             TickNoise(dt);
 
+            if (IsRun) TickEngine(dt);
             if (IsRun)
             {
                 // Biri ölünce tur bitmez: ruhu kamyona götürülürse dirilir. Herkes ölürse tur biter.
@@ -263,7 +349,8 @@ namespace ForestSurvival
         /// <summary>Gündüz görevi bittiyse ve herkes kamp ateşinin başındaysa geri sayımla geceye geç.</summary>
         void TickCampReady(float dt)
         {
-            bool ready = (Phase.Value == DayPhase.Day || (IsRun && Phase.Value == DayPhase.Night)) && IsQuestComplete() && PlayerStats.All.Count > 0;
+            bool ready = (Phase.Value == DayPhase.Day || (IsRun && Phase.Value == DayPhase.Night)) && IsQuestComplete() && PlayerStats.All.Count > 0
+                         && (!IsRun || EngineWarmLeft.Value == 0f);
             if (ready)
             {
                 int alive = 0;
@@ -497,19 +584,41 @@ namespace ForestSurvival
 
             int players = Mathf.Max(1, PlayerStats.All.Count);
             var truckPos = Truck.Instance != null ? Truck.Instance.transform.position : new Vector3(9999, 0, 9999);
+            CabinUnlocked.Value = false;
+            GasSiphoned.Value = false;
+            EngineWarmLeft.Value = -1f;
 
-            // Parçalar: kamptan ve kamyondan uzakta, birbirinden ayrı
+            // Görev zinciri: akü kilitli kulübede (anahtar ormanda), benzin kaza yapmış arabadan çekilir
+            var cabin = Landmark.Find(LandmarkKind.Cabin);
+            var car = Landmark.Find(LandmarkKind.Car);
             var used = new List<Vector3>();
             if (partPrefabs != null)
                 foreach (var pf in partPrefabs)
                 {
                     if (pf == null) continue;
-                    var pos = RandomSpot(used, 55f, runAreaRadius * 0.92f, truckPos, 40f, 30f);
-                    pos.y += 0.6f;
+                    string pn = pf.GetComponent<Log>()?.partName;
+                    Vector3 pos;
+                    if (pn == "Akü" && cabin != null && cabin.spot != null) pos = cabin.spot.position + Vector3.up * 0.3f;
+                    else if (pn == "Benzin" && car != null) continue; // arabadan çekilince çıkar
+                    else { pos = RandomSpot(used, 55f, runAreaRadius * 0.92f, truckPos, 40f, 30f); pos.y += 0.6f; }
                     var no = Instantiate(pf, pos, Quaternion.Euler(0, Random.Range(0f, 360f), 0));
                     no.Spawn(true);
                     used.Add(pos);
                 }
+            if (cabin != null && keyPrefab != null)
+            {
+                // Anahtar: kulübeden ve kamptan uzakta, rastgele bir yerde
+                Vector3 kp = Vector3.zero;
+                for (int k = 0; k < 40; k++)
+                {
+                    kp = RandomSpot(used, 35f, runAreaRadius * 0.9f, truckPos, 20f, 20f);
+                    if (Vector3.Distance(kp, cabin.transform.position) > 40f) break;
+                }
+                kp.y += 0.4f;
+                Instantiate(keyPrefab, kp, Quaternion.Euler(0, Random.Range(0f, 360f), 0)).Spawn(true);
+                used.Add(kp);
+            }
+            if (car != null) used.Add(car.transform.position);
 
             // Ayı kapanları: parçaların çevresine biraz daha sık
             int traps = r.trapCount + players * 3;
@@ -695,6 +804,18 @@ namespace ForestSurvival
                                 StatSouls.Value++;
                                 AnnounceRpc($"{p.DisplayName} dirildi!");
                             }
+                        log.NetworkObject.Despawn(true);
+                    }
+                    continue;
+                }
+                if (log.IsPart && log.partName == "Anahtar")
+                {
+                    var cab = Landmark.Find(LandmarkKind.Cabin);
+                    if (cab != null && cab.doorPoint != null && !CabinUnlocked.Value &&
+                        Vector3.Distance(log.transform.position, cab.doorPoint.position) < 3f)
+                    {
+                        CabinUnlocked.Value = true;
+                        AnnounceRpc("Kulübenin kapısı açıldı! Akü içeride.");
                         log.NetworkObject.Despawn(true);
                     }
                     continue;

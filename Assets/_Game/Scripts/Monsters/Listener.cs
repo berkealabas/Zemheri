@@ -25,6 +25,8 @@ namespace ForestSurvival
         public float wanderRadius = 28f;
         [Tooltip("Av sırasında bu kadar yol yürüdükten sonra yorulup kovalamayı bırakır (koşarak kaçılabilsin)")]
         public float giveUpDistance = 85f;
+        [Tooltip("Kapana/ipe/çukura düşen oyuncuya bu kadar saniye dokunmaz (kurtulmaya zaman)")]
+        public float trappedGrace = 12f;
         [Tooltip("Vazgeçtikten sonra ayak seslerini duymazdan geldiği süre")] public float tiredSeconds = 7f;
 
         enum State { Wander, Investigate, Windup, Lunge, Sniff, Search, Rest }
@@ -140,6 +142,7 @@ namespace ForestSurvival
             foreach (var p in PlayerStats.All)
             {
                 if (p == null || !p.IsAlive || p.Hold.Value == Restraint.Carried || p.Hold.Value == Restraint.Cocooned || p.Hold.Value == Restraint.Hanging) continue;
+                if (p.Hold.Value != Restraint.None && Time.time - p.HoldSince < trappedGrace) continue; // yeni yakalandı: kurtulmaya zaman
                 float d = Flat(p.transform.position - transform.position).magnitude;
                 // Avdayken (sese gelmiş, arıyor ya da atılıyor) yakına geldiyse sen dursan da yakalar
                 bool hunting = state != State.Wander;
@@ -222,6 +225,7 @@ namespace ForestSurvival
             foreach (var s in NoiseEvents.Recent)
             {
                 if (s.seq <= lastSeq) continue;
+                if (s.source != null && !s.source.IsAlive) continue; // yerdeki/ölü oyuncunun sesi sayılmaz
                 float d = Flat(s.position - transform.position).magnitude;
                 float rad = s.radius;
                 if (d > 3f && Occluded(s.position)) rad *= 0.6f;

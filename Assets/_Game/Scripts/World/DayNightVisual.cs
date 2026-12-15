@@ -17,6 +17,29 @@ namespace ForestSurvival
         public Color acidFog = new(0.18f, 0.28f, 0.08f);
 
         float blend; // 0 = gündüz, 1 = gece
+        float runBlend;
+        public Color moonAmbient = new(0.075f, 0.09f, 0.14f);
+        public Color moonFog = new(0.045f, 0.06f, 0.085f);
+
+        void ApplyRunNight(float k)
+        {
+            var amb = Color.Lerp(dayAmbient, moonAmbient, k);
+            RenderSettings.ambientSkyColor = amb * 1.2f;
+            RenderSettings.ambientEquatorColor = amb * 0.8f;
+            RenderSettings.ambientGroundColor = amb * 0.45f;
+            RenderSettings.fogColor = Color.Lerp(dayFog, moonFog, k);
+            RenderSettings.fogStartDistance = Mathf.Lerp(45f, 4f, k);
+            RenderSettings.fogEndDistance = Mathf.Lerp(170f, 42f, k);
+            if (sun != null)
+            {
+                // Ay: soluk mavi, alçak açıdan uzun gölgeler
+                sun.intensity = Mathf.Lerp(1.2f, 0.28f, k);
+                sun.color = Color.Lerp(Color.white, new Color(0.62f, 0.72f, 1f), k);
+                sun.transform.rotation = Quaternion.Euler(32f, 140f, 0f);
+            }
+            var cam = Camera.main;
+            if (cam != null) { cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = RenderSettings.fogColor; }
+        }
 
         void Start()
         {
@@ -33,6 +56,15 @@ namespace ForestSurvival
             bool night = gm != null && gm.IsNight;
             var rule = gm != null ? gm.CurrentRule : null;
 
+            // Kaçış turu: ay ışıklı, sisli gece (görüş ~40 m; fenerle önünü aydınlatırsın)
+            if (gm != null && gm.IsRun && gm.IsPlaying)
+            {
+                runBlend = Mathf.MoveTowards(runBlend, 1f, Time.deltaTime * 0.6f);
+                ApplyRunNight(runBlend);
+                return;
+            }
+            runBlend = 0f;
+
             blend = Mathf.MoveTowards(blend, night ? 1f : 0f, Time.deltaTime * 0.5f);
 
             Color nAmb = rule != null && rule.darknessHurts ? darkNightAmbient : nightAmbient;
@@ -43,10 +75,12 @@ namespace ForestSurvival
             RenderSettings.ambientEquatorColor = amb * 0.85f;
             RenderSettings.ambientGroundColor = amb * 0.5f;
             RenderSettings.fogColor = Color.Lerp(dayFog, nFog, blend);
+            RenderSettings.fogStartDistance = 45f;
             RenderSettings.fogEndDistance = Mathf.Lerp(170f, rule != null && rule.darknessHurts ? 25f : 50f, blend);
 
             if (sun != null)
             {
+                sun.color = Color.white;
                 sun.intensity = Mathf.Lerp(1.2f, 0.05f, blend);
                 // Gündüz boyunca güneşi gökyüzünde gezdir
                 float dayT = 0.5f;
