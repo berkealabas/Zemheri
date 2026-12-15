@@ -72631,7 +72631,7 @@ GameObject:
   m_Component:
   - component: {fileID: 196412299}
   - component: {fileID: 196412301}
-  - component: {fileID: 196412300}
+  - component: {fileID: 196412302}
   m_Layer: 0
   m_Name: Landmark_Car
   m_TagString: Untagged
@@ -72657,18 +72657,6 @@ Transform:
   - {fileID: 444703374}
   m_Father: {fileID: 1844726575}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &196412300
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 196412298}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 1154979049}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ForestSurvival.SiphonPoint
 --- !u!114 &196412301
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -72684,6 +72672,18 @@ MonoBehaviour:
   kind: 1
   spot: {fileID: 193983616}
   doorPoint: {fileID: 0}
+--- !u!114 &196412302
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 196412298}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 33b4be635b27f3a48b34b36c0f5d4843, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ForestSurvival.SiphonPoint
 --- !u!1001 &196423940
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -167556,7 +167556,7 @@ GameObject:
   - component: {fileID: 444703378}
   - component: {fileID: 444703377}
   - component: {fileID: 444703376}
-  - component: {fileID: 444703375}
+  - component: {fileID: 444703379}
   m_Layer: 0
   m_Name: DemirCiviKutusu
   m_TagString: Untagged
@@ -167579,18 +167579,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 196412299}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &444703375
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 444703373}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 1997733050}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ForestSurvival.IronBox
 --- !u!23 &444703376
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -167669,6 +167657,18 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 444703373}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!114 &444703379
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 444703373}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7f0ac86ca2fbc7246a0e9b3005997395, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ForestSurvival.IronBox
 --- !u!1001 &444851455
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -432385,21 +432385,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: a6aabf2e657126e498929059603671af, type: 3}
   m_PrefabInstance: {fileID: 1154771533}
   m_PrefabAsset: {fileID: 0}
---- !u!115 &1154979049
-MonoScript:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_Name: 
-  serializedVersion: 7
-  m_DefaultReferences: {}
-  m_Icon: {fileID: 0}
-  m_Type: 0
-  m_ExecutionOrder: 0
-  m_ClassName: SiphonPoint
-  m_Namespace: ForestSurvival
-  m_AssemblyName: Assembly-CSharp
 --- !u!1001 &1155085932
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -599245,7 +599230,7 @@ GameObject:
   - component: {fileID: 1590348618}
   - component: {fileID: 1590348617}
   - component: {fileID: 1590348616}
-  - component: {fileID: 1590348615}
+  - component: {fileID: 1590348619}
   m_Layer: 0
   m_Name: DemirCiviKutusu
   m_TagString: Untagged
@@ -599268,18 +599253,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 525077734}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1590348615
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1590348613}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 1997733050}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ForestSurvival.IronBox
 --- !u!23 &1590348616
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -599358,6 +599331,18 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1590348613}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!114 &1590348619
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1590348613}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7f0ac86ca2fbc7246a0e9b3005997395, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ForestSurvival.IronBox
 --- !u!1001 &1590555221
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -761909,21 +761894,6 @@ GameObject:
   m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 1987eeda0c9ec1d4d8b68724054a975e, type: 3}
   m_PrefabInstance: {fileID: 1997464487}
   m_PrefabAsset: {fileID: 0}
---- !u!115 &1997733050
-MonoScript:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_Name: 
-  serializedVersion: 7
-  m_DefaultReferences: {}
-  m_Icon: {fileID: 0}
-  m_Type: 0
-  m_ExecutionOrder: 0
-  m_ClassName: IronBox
-  m_Namespace: ForestSurvival
-  m_AssemblyName: Assembly-CSharp
 --- !u!1001 &1997854976
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -805965,6 +805935,16 @@ MonoBehaviour:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0
     m_InternalValue: 255
+  Night:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
+  Difficulty:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 1
   albastiPrefab: {fileID: 1306235000279803096, guid: 29c776166b817d048b1179dbd43272cc, type: 3}
   karakoncolosPrefab: {fileID: 3803521948618453941, guid: db03165960da0e446a8b33a0774eac0a, type: 3}
   engineWarmSecondsCorrect: 15
