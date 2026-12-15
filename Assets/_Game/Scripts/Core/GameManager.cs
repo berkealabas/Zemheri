@@ -92,6 +92,15 @@ namespace ForestSurvival
         // Gecenin musallatı (folklor yaratığı) ve takımın tahmini
         public NetworkVariable<Haunt> CurrentHaunt = new(Haunt.Gulyabani);
         public NetworkVariable<byte> TeamGuess = new(HauntInfo.NoGuess);
+        // Kampanya: 5 gece, zorluk
+        public NetworkVariable<int> Night = new(0);            // 0..4
+        public NetworkVariable<byte> Difficulty = new(1);       // 0 Kolay · 1 Normal · 2 Zor · 3 Kâbus
+        static readonly float[] DiffCount = { 0.7f, 1f, 1.2f, 1.4f };
+        static readonly float[] DiffSpeed = { 0.85f, 1f, 1.1f, 1.2f };
+        static readonly float[] DiffTime = { 1.4f, 1f, 0.85f, 0.7f };
+        public float MonsterSpeedMul => DiffSpeed[Mathf.Clamp(Difficulty.Value, 0, 3)] * (1f + 0.04f * Night.Value);
+        public float TimeMul => DiffTime[Mathf.Clamp(Difficulty.Value, 0, 3)];
+        public float CountMul => DiffCount[Mathf.Clamp(Difficulty.Value, 0, 3)];
         public NetworkObject albastiPrefab;
         public NetworkObject karakoncolosPrefab;
         [Tooltip("Takım yaratığı doğru tahmin ettiyse motor bu kadar sürede ısınır")] public float engineWarmSecondsCorrect = 15f;
@@ -129,9 +138,14 @@ namespace ForestSurvival
         // ---------- Akış ----------
 
         /// <summary>Sunucu: lobiden ilk güne geçer.</summary>
-        public void StartGame()
+        public void StartGame() => StartCampaign(1, GameSettings.Difficulty);
+
+        /// <summary>Host lobiden başlatır: hangi geceden ve hangi zorlukta.</summary>
+        public void StartCampaign(int startNight, int difficulty)
         {
             if (!IsServer || Phase.Value != DayPhase.Lobby) return;
+            Night.Value = Mathf.Clamp(startNight - 1, 0, Story.Nights - 1);
+            Difficulty.Value = (byte)Mathf.Clamp(difficulty, 0, 3);
             StatDeaths.Value = StatDowns.Value = StatRevives.Value = StatRetries.Value = 0;
             StatGathered.Value = StatBuilt.Value = 0;
             StatTotalTime.Value = 0;
@@ -212,7 +226,7 @@ namespace ForestSurvival
             {
                 if (truck.Complete)
                 {
-                    EngineWarmLeft.Value = GuessCorrect ? engineWarmSecondsCorrect : engineWarmSeconds;
+                    EngineWarmLeft.Value = (GuessCorrect ? engineWarmSecondsCorrect + Night.Value * 2f : engineWarmSeconds + Night.Value * 3f) / TimeMul;
                     if (GuessCorrect) AnnounceRpc($"Yaratığı doğru bildiniz ({HauntInfo.Name(CurrentHaunt.Value)}): ona göre hazırlandınız, motor hızlı ısınacak!");
                     engineNoiseTimer = 0f; engineAlertTimer = 0f;
                     AnnounceRpc($"Motor çalıştı ama ısınması lazım! {Mathf.RoundToInt(engineWarmSeconds)} saniye dayanın — gürültü her şeyi buraya çekiyor!");
@@ -400,7 +414,7 @@ namespace ForestSurvival
             if (CampCountdown.Value <= 0f)
             {
                 CampCountdown.Value = -1f;
-                if (IsRun) Succeed("Kamyonu çalıştırıp ormandan kaçtınız!  " + HauntReveal());
+                if (IsRun) Succeed(Story.Endings[Mathf.Clamp(Night.Value, 0, Story.Nights - 1)] + "  " + HauntReveal());
                 else PhaseTimeLeft.Value = 0.01f;
             }
         }
@@ -434,6 +448,15 @@ namespace ForestSurvival
                 return;
             }
 
+            if (IsRun)
+            {
+                GameSettings.NightCleared(Night.Value + 1); // host'un ilerlemesi kaydedilir
+                if (Night.Value + 1 < Story.Nights) { Night.Value++; BeginDay(false); return; }
+                Phase.Value = DayPhase.Victory;
+                PhaseTimeLeft.Value = 0;
+                AnnounceRpc("Zemheri'yi atlattınız!");
+                return;
+            }
             if (DayIndex.Value + 1 >= rules.Length)
             {
                 Phase.Value = DayPhase.Victory;
@@ -653,7 +676,7 @@ namespace ForestSurvival
             if (car != null) used.Add(car.transform.position);
 
             // Ayı kapanları: parçaların çevresine biraz daha sık
-            int traps = r.trapCount + players * 3;
+            int traps = Mathf.RoundToInt((r.trapCount + players * 3 + Night.Value * 4) * CountMul);
             var trapSpots = new List<Vector3>();
             for (int i = 0; i < traps && bearTrapPrefab != null; i++)
             {
@@ -690,14 +713,14 @@ namespace ForestSurvival
             switch (CurrentHaunt.Value)
             {
                 case Haunt.Gulyabani:
-                    for (int i = 0; i < 1 + (players >= 3 ? 1 : 0) && listenerPrefab != null; i++)
+                    for (int i = 0; i < 1 + (players >= 3 ? 1 : 0) + (Night.Value >= 3 ? 1 : 0) && listenerPrefab != null; i++)
                     {
                         var pos = RandomSpot(null, 45f, runAreaRadius * 0.9f, truckPos, 25f, 0f);
                         Instantiate(listenerPrefab, pos, Quaternion.identity).Spawn(true);
                     }
                     break;
                 case Haunt.Tepegoz:
-                    for (int i = 0; i < 1 + (players >= 5 ? 1 : 0) && carrierPrefab != null; i++)
+                    for (int i = 0; i < 1 + (players >= 5 ? 1 : 0) + (Night.Value >= 3 && Difficulty.Value >= 2 ? 1 : 0) && carrierPrefab != null; i++)
                     {
                         var den = Den.All.Count > 0 ? Den.All[i % Den.All.Count].transform.position : Vector3.zero;
                         var pos = den + new Vector3(2f, 0, 2f); pos.y = Ground(pos);
@@ -708,14 +731,18 @@ namespace ForestSurvival
                     if (albastiPrefab != null)
                     {
                         var pos = RandomSpot(null, 50f, runAreaRadius * 0.9f, truckPos, 25f, 0f);
-                        Instantiate(albastiPrefab, pos, Quaternion.identity).Spawn(true);
+                        var no = Instantiate(albastiPrefab, pos, Quaternion.identity);
+                        no.GetComponent<Albasti>().fillSeconds = 24f / CountMul / (1f + 0.07f * Night.Value);
+                        no.Spawn(true);
                     }
                     break;
                 case Haunt.Karakoncolos:
                     if (karakoncolosPrefab != null)
                     {
                         var pos = RandomSpot(null, 50f, runAreaRadius * 0.9f, truckPos, 25f, 0f);
-                        Instantiate(karakoncolosPrefab, pos, Quaternion.identity).Spawn(true);
+                        var no = Instantiate(karakoncolosPrefab, pos, Quaternion.identity);
+                        no.GetComponent<Karakoncolos>().callEvery = 38f / CountMul / (1f + 0.08f * Night.Value);
+                        no.Spawn(true);
                     }
                     break;
             }

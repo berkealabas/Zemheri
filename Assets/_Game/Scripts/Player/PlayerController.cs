@@ -148,7 +148,7 @@ namespace ForestSurvival
             // Bakış
             if (CursorLocked)
             {
-                var look = GameInput.Look() * lookSensitivity;
+                var look = GameInput.Look() * lookSensitivity * GameSettings.Sensitivity;
                 transform.Rotate(0f, look.x, 0f);
                 pitch = Mathf.Clamp(pitch - look.y, -85f, 85f);
             }
@@ -316,7 +316,7 @@ namespace ForestSurvival
 
             if (CursorLocked)
             {
-                var look = GameInput.Look() * lookSensitivity;
+                var look = GameInput.Look() * lookSensitivity * GameSettings.Sensitivity;
                 specYaw += look.x;
                 specPitch = Mathf.Clamp(specPitch - look.y, -20f, 70f);
             }

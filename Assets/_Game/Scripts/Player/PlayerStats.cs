@@ -16,8 +16,8 @@ namespace ForestSurvival
         public const float MaxThirst = 100f;
         public const float DownedDuration = 60f;
         /// <summary>İpte asılıyken / çukurdayken Hortlak'ın gelip öldürmesine kalan süre.</summary>
-        public const float HangKillTime = 16f;
-        public const float PitKillTime = 20f;
+        public static float HangKillTime => 16f * (GameManager.Instance != null ? GameManager.Instance.TimeMul : 1f);
+        public static float PitKillTime => 20f * (GameManager.Instance != null ? GameManager.Instance.TimeMul : 1f);
 
         [Tooltip("Susuzluk çubuğunun normalde kaç saniyede biteceği.")]
         public float thirstSeconds = 300f;
@@ -55,7 +55,9 @@ namespace ForestSurvival
         float screamTimer;
         readonly Dictionary<ulong, float> rescuerTick = new();
 
-        public string DisplayName => $"Oyuncu {OwnerClientId + 1}";
+        public NetworkVariable<Unity.Collections.FixedString32Bytes> PlayerName = new(default,
+            NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        public string DisplayName => PlayerName.Value.Length > 0 ? PlayerName.Value.ToString() : $"Oyuncu {OwnerClientId + 1}";
         public bool IsAlive => State.Value == PlayerState.Alive;
 
         float darkTimer;
@@ -108,6 +110,7 @@ namespace ForestSurvival
             Hold.OnValueChanged += OnHoldChanged;
             All.Add(this);
             if (GetComponent<PlayerFootsteps>() == null) gameObject.AddComponent<PlayerFootsteps>();
+            if (IsOwner) { GameSettings.Load(); PlayerName.Value = GameSettings.CleanName(GameSettings.PlayerName); }
             if (GetComponent<PlayerFlashlight>() == null) gameObject.AddComponent<PlayerFlashlight>();
         }
 

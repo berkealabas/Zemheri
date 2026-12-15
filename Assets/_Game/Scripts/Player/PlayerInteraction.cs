@@ -73,7 +73,7 @@ namespace ForestSurvival
             // İmleç serbestse tıklama sadece imleci kilitler
             if (!controller.CursorLocked)
             {
-                if (GameInput.PrimaryDown() && !HauntJournal.IsOpen) PlayerController.LockCursor(true);
+                if (GameInput.PrimaryDown() && !HauntJournal.IsOpen && !GameHUD.Paused) PlayerController.LockCursor(true);
                 return;
             }
 
@@ -587,7 +587,7 @@ namespace ForestSurvival
             var node = no.GetComponent<ResourceNode>();
             if (node == null || node.yields != ResourceType.Food || Vector3.Distance(node.transform.position, transform.position) > reach + 3f) return;
             if (node.Take(1) <= 0) return;
-            stats.Heal(berryHeal);
+            stats.Heal(berryHeal * gm.TimeMul);
             node.ServerPlayHit(OwnerClientId, 0, transform.position);
             ToastOwnerRpc($"Böğürtlen yedin: +{Mathf.RoundToInt(berryHeal)} can");
         }

@@ -10,6 +10,7 @@ namespace ForestSurvival
     public class HauntJournal : MonoBehaviour
     {
         public static bool IsOpen { get; private set; }
+        public static int ClosedFrame = -1;
         static readonly bool[] marked = new bool[5];
         Font fTitle, fBody, fBold;
         GUIStyle title, body, bold, small;
@@ -32,12 +33,12 @@ namespace ForestSurvival
             int stamp = gm != null && gm.IsSpawned ? gm.StatRetries.Value * 1000 + gm.DayIndex.Value : -1;
             if (stamp != lastRunStamp) { lastRunStamp = stamp; for (int i = 0; i < marked.Length; i++) marked[i] = false; }
             if (!can) { if (IsOpen) Close(); return; }
-            if (GameInput.JournalDown()) { if (IsOpen) Close(); else Open(); }
+            if (GameInput.JournalDown() && !GameHUD.Paused) { if (IsOpen) Close(); else Open(); }
             if (IsOpen && GameInput.CancelDown()) Close();
         }
 
         void Open() { IsOpen = true; PlayerController.LockCursor(false); GameAudio.Play("pickup", null, 0.5f); }
-        void Close() { IsOpen = false; PlayerController.LockCursor(true); }
+        void Close() { IsOpen = false; ClosedFrame = Time.frameCount; PlayerController.LockCursor(true); }
 
         void Styles(float s)
         {

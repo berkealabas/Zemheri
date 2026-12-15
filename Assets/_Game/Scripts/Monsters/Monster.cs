@@ -48,6 +48,7 @@ namespace ForestSurvival
         /// <summary>Sunucu: hedefe doğru yürü. Önü kapalıysa yana kayarak dolaşır. Hedefe vardıysa true.</summary>
         protected bool MoveTowards(Vector3 target, float speed, float arriveDist = 0.8f)
         {
+            if (GameManager.Instance != null) speed *= GameManager.Instance.MonsterSpeedMul; // gece ve zorluğa göre
             var pos = transform.position;
             var to = target - pos; to.y = 0f;
             float dist = to.magnitude;
