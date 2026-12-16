@@ -59,7 +59,9 @@ namespace ForestSurvival
         /// Oyunu kurar, geceyi başlatır, birkaç saniye bekleyip ekran görüntüsü alır ve kapanır.</summary>
         System.Collections.IEnumerator ShotTest(string path)
         {
-            yield return new WaitForSeconds(2f);
+            yield return new WaitForSeconds(3f);
+            ScreenCapture.CaptureScreenshot(path.Replace(".png", "_menu.png"));
+            yield return new WaitForSeconds(1f);
             Host();
             yield return new WaitForSeconds(2f);
             var gm = GameManager.Instance;
