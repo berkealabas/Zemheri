@@ -22,8 +22,15 @@ namespace ForestSurvival
 
         static Material Mat(bool additive)
         {
-            var m = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Sprites/Default"));
             var t = Dot();
+            var tmpl = Resources.Load<Material>("ShaderKeep/" + (additive ? "ParticleUnlit_AddPlain" : "ParticleUnlit_Alpha"));
+            if (tmpl != null)
+            {
+                var c = new Material(tmpl);
+                c.mainTexture = t; if (c.HasProperty("_BaseMap")) c.SetTexture("_BaseMap", t);
+                return c;
+            }
+            var m = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Sprites/Default"));
             m.mainTexture = t; if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", t);
             if (m.HasProperty("_Surface"))
             {

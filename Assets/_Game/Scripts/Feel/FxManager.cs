@@ -52,8 +52,24 @@ namespace ForestSurvival
 
         static Shader ParticleShader => Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Sprites/Default");
 
+        /// <summary>Derlenmiş oyunda shader çeşidi eksik kalmasın diye Resources/ShaderKeep'teki hazır malzemeden kopyalar.</summary>
+        public static Material FromTemplate(string name, string fallbackShader)
+        {
+            var t = Resources.Load<Material>("ShaderKeep/" + name);
+            if (t != null) return new Material(t);
+            var sh = Shader.Find(fallbackShader) ?? Shader.Find("Sprites/Default");
+            return new Material(sh);
+        }
+
         static Material ParticleMat(Texture2D tex, bool additive)
         {
+            var tmpl = Resources.Load<Material>("ShaderKeep/" + (additive ? "ParticleUnlit_Add" : "ParticleUnlit_Alpha"));
+            if (tmpl != null)
+            {
+                var t = new Material(tmpl);
+                if (tex != null) { t.mainTexture = tex; if (t.HasProperty("_BaseMap")) t.SetTexture("_BaseMap", tex); }
+                return t;
+            }
             var m = new Material(ParticleShader);
             if (tex != null) { m.mainTexture = tex; if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex); }
             if (m.HasProperty("_Surface"))
@@ -135,7 +151,7 @@ namespace ForestSurvival
             main.startRotationX = new ParticleSystem.MinMaxCurve(0f, 6.28f); main.startRotationY = new ParticleSystem.MinMaxCurve(0f, 6.28f); main.startRotationZ = new ParticleSystem.MinMaxCurve(0f, 6.28f);
             var bkr = bk.GetComponent<ParticleSystemRenderer>();
             bkr.renderMode = ParticleSystemRenderMode.Mesh; bkr.mesh = CubeMesh();
-            var lit = new Material(Shader.Find("Universal Render Pipeline/Particles/Lit") ?? Shader.Find("Universal Render Pipeline/Lit"));
+            var lit = FromTemplate("ParticleLit", "Universal Render Pipeline/Lit");
             bkr.sharedMaterial = lit;
             var rot = bk.rotationOverLifetime; rot.enabled = true; rot.separateAxes = true;
             rot.x = new ParticleSystem.MinMaxCurve(-8f, 8f); rot.y = new ParticleSystem.MinMaxCurve(-8f, 8f); rot.z = new ParticleSystem.MinMaxCurve(-8f, 8f);
@@ -233,7 +249,7 @@ namespace ForestSurvival
             rot.z = new ParticleSystem.MinMaxCurve(-4f, 4f);
 
             var r = go.GetComponent<ParticleSystemRenderer>();
-            var mat = new Material(Shader.Find("Sprites/Default"));
+            var mat = FromTemplate("SpritesDefault", "Sprites/Default");
             if (tex != null) mat.mainTexture = tex;
             r.sharedMaterial = mat;
             r.renderMode = ParticleSystemRenderMode.Billboard;

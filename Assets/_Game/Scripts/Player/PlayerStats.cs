@@ -82,7 +82,7 @@ namespace ForestSurvival
                 cocoonVisual.transform.SetParent(transform, false);
                 cocoonVisual.transform.localPosition = new Vector3(0f, 1.0f, 0f);
                 cocoonVisual.transform.localScale = new Vector3(1.25f, 2.3f, 1.25f);
-                var mat = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                var mat = FxManager.FromTemplate("Lit", "Universal Render Pipeline/Lit");
                 mat.SetColor("_BaseColor", new Color(0.82f, 0.86f, 0.74f));
                 mat.SetFloat("_Smoothness", 0.6f);
                 cocoonVisual.GetComponent<Renderer>().sharedMaterial = mat;

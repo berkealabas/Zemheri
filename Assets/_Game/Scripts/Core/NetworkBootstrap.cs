@@ -32,6 +32,11 @@ namespace ForestSurvival
             nm = GetComponent<NetworkManager>();
             nm.NetworkConfig.ConnectionApproval = true;
             nm.ConnectionApprovalCallback = Approve;
+#if !UNITY_EDITOR
+            var args = Environment.GetCommandLineArgs();
+            for (int i = 0; i < args.Length - 1; i++)
+                if (args[i] == "-zemheri-shot") { StartCoroutine(ShotTest(args[i + 1])); break; }
+#endif
         }
 
 #if UNITY_EDITOR
@@ -49,6 +54,21 @@ namespace ForestSurvival
             }
         }
 #endif
+
+        /// <summary>Derlenmiş oyunu denetlemek için: Zemheri.exe -zemheri-shot C:\yol\resim.png
+        /// Oyunu kurar, geceyi başlatır, birkaç saniye bekleyip ekran görüntüsü alır ve kapanır.</summary>
+        System.Collections.IEnumerator ShotTest(string path)
+        {
+            yield return new WaitForSeconds(2f);
+            Host();
+            yield return new WaitForSeconds(2f);
+            var gm = GameManager.Instance;
+            if (gm != null) gm.StartCampaign(1, 1);
+            yield return new WaitForSeconds(14f);
+            ScreenCapture.CaptureScreenshot(path);
+            yield return new WaitForSeconds(2f);
+            Application.Quit();
+        }
 
         void Approve(NetworkManager.ConnectionApprovalRequest request, NetworkManager.ConnectionApprovalResponse response)
         {

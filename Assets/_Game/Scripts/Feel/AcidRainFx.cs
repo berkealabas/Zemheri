@@ -132,7 +132,7 @@ namespace ForestSurvival
             r.velocityScale = 0.02f;
             r.lengthScale = 1f;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            r.sharedMaterial = new Material(Shader.Find("Sprites/Default"));
+            r.sharedMaterial = FxManager.FromTemplate("SpritesDefault", "Sprites/Default");
             return ps;
         }
 
@@ -161,7 +161,7 @@ namespace ForestSurvival
             shape.rotation = new Vector3(-90f, 0f, 0f);
             var r = go.GetComponent<ParticleSystemRenderer>();
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            r.sharedMaterial = new Material(Shader.Find("Sprites/Default"));
+            r.sharedMaterial = FxManager.FromTemplate("SpritesDefault", "Sprites/Default");
             return ps;
         }
 

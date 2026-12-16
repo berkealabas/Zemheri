@@ -46,7 +46,7 @@ namespace ForestSurvival
 
         static Material Mat(Color c, float smooth, float metallic = 0f)
         {
-            var m = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            var m = FxManager.FromTemplate("Lit", "Universal Render Pipeline/Lit");
             m.SetColor("_BaseColor", c);
             m.SetFloat("_Smoothness", smooth);
             m.SetFloat("_Metallic", metallic);

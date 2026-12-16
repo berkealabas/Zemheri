@@ -138,7 +138,7 @@ namespace ForestSurvival
             var orb = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             Destroy(orb.GetComponent<Collider>());
             orb.transform.SetParent(go.transform, false); orb.transform.localScale = Vector3.one * 0.18f;
-            var m = new Material(Shader.Find("Universal Render Pipeline/Unlit")); m.color = new Color(1f, 0.25f, 0.1f);
+            var m = FxManager.FromTemplate("Unlit", "Universal Render Pipeline/Unlit"); m.color = new Color(1f, 0.25f, 0.1f);
             orb.GetComponent<Renderer>().material = m;
             float t = 0f;
             while (t < 2.6f)

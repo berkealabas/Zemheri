@@ -70,7 +70,7 @@ namespace ForestSurvival
         static Material Ghost()
         {
             if (ghostMat != null) return ghostMat;
-            ghostMat = new Material(Shader.Find("Sprites/Default"));
+            ghostMat = FxManager.FromTemplate("SpritesDefault", "Sprites/Default");
             ghostMat.color = new Color(0.55f, 0.85f, 1f, 0.32f);
             return ghostMat;
         }
