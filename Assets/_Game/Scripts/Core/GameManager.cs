@@ -199,7 +199,13 @@ namespace ForestSurvival
             if (!IsServer) return;
             if (Phase.Value != DayPhase.Lobby) TickWoodPile();
 
-            if (GameInput.DebugSkipDown() && IsPlaying) PhaseTimeLeft.Value = 0.01f;
+            // F8 (kurucu, test): lobide tüm geceleri açar; gecede o geceyi başarıyla geçer
+            if (GameInput.DebugSkipDown())
+            {
+                if (Phase.Value == DayPhase.Lobby) { GameSettings.UnlockedNight = Story.Nights; GameSettings.Save(); }
+                else if (IsPlaying && IsRun) Succeed("Test: gece atlandı.");
+                else if (IsPlaying) PhaseTimeLeft.Value = 0.01f;
+            }
 
             switch (Phase.Value)
             {

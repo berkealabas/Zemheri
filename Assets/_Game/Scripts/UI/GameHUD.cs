@@ -305,6 +305,7 @@ namespace ForestSurvival
                 y += 104;
                 GUI.Label(R(0, y, W, 30), $"{lobbyNight}. gece: {Story.Titles[lobbyNight - 1]}", center);
                 y += 44;
+                GUI.Label(R(0, y + 74, W, 24), "Test: F8 ile tüm geceleri aç · oyunda F8 o geceyi geçer", new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
                 if (GUI.Button(R(W / 2 - 220, y, 440, 66), "GECEYİ BAŞLAT")) gm.StartCampaign(lobbyNight, GameSettings.Difficulty);
             }
             else GUI.Label(R(0, y, W, 40), "Kurucu zorluğu seçip geceyi başlatacak...", center);
@@ -535,11 +536,15 @@ namespace ForestSurvival
             // Yardım
             if (showHelp)
             {
-                Fill(new Rect(10, 188, 400, 250), Panel);
-                GUI.Label(R(20, 194, 380, 240), gm.IsRun
+                string help = gm.IsRun
                     ? "WASD: yürü, Shift: koş (GÜRÜLTÜ!)\nCtrl/C: eğil: sessiz, kapanları uzaktan görürsün\nBoşluk: zıpla\nE: al / bırak\nJ: avcının günlüğü (bu gece hangi yaratık?)\nF: el feneri (dikkat: ışık seni ele verir)\nSol tık: vur (canavara) · fırlat\nArkadaşı kurtar: ibre kırmızıdayken sol tık\nV / orta tuş (basılı): arkana bak\nAğaç ve kaya arkası sesini boğar\nÇalıda eğil: saklanırsın\nEsc: menü · H: bu yardımı gizle"
-                    : "WASD: yürü, Shift: koş\nBoşluk: zıpla, Ctrl/C: çömel (sessiz)\nE: kaldır / su doldur · Sol tık: topla\nF: su iç, G: yemek ye\n1: Çatı, 2: Meşale, 3: Su Arıtıcı\nR: döndür, Sağ tık: inşayı iptal\nEsc: imleci serbest bırak\nH: bu yardımı gizle" +
-                    (nm.IsServer ? "\nF8 (host): evreyi atla (test)" : ""), small);
+                    : "WASD: yürü, Shift: koş\nBoşluk: zıpla, Ctrl/C: çömel (sessiz)\nE: kaldır · Sol tık: vur / fırlat\nEsc: menü\nH: bu yardımı gizle";
+                if (nm.IsServer) help += gm.IsRun ? "\nF8 (kurucu, test): bu geceyi geç" : "\nF8 (kurucu, test): evreyi atla";
+                int lines = help.Split('\n').Length;
+                float top = gm.IsRun ? 250 : 188, ph = 24 + lines * 25;
+                Fill(new Rect(10, top, 470, ph), Panel);
+                Fill(new Rect(10, top, 6, ph), Accent);
+                GUI.Label(R(26, top + 10, 450, ph - 12), help, new GUIStyle(small) { wordWrap = false, normal = { textColor = Cream } });
             }
             else GUI.Label(R(14, gm.IsRun ? 232 : 186, 300, 24), "H: kontroller  ·  J: günlük", small);
             if (Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.H) showHelp = !showHelp;
